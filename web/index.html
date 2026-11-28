@@ -1,0 +1,1467 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phí giờ cao điểm</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Ngày giá ETH sập, người góp vốn vào sàn phi tập trung mất tiền vào đâu? Mô phỏng trên giá ETH/USDT thật, so phí cố định với phí tự tăng khi giá loạn, và tự thử mọi trường hợp “nếu”.">
+<meta property="og:title" content="Phí giờ cao điểm cho sàn giao dịch phi tập trung">
+<meta property="og:description" content="Giá càng loạn, phí càng cao. Chạy lại trên giá ETH thật, kiểm chứng ngay trong trình duyệt, thử mọi trường hợp nếu.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0f1012">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap">
+<style>
+/* Ý đồ: đường phố lúc tan tầm. Nền nhựa đường, vạch sơn vàng = phí, đèn đỏ = tiền bị lấy, đèn xanh = tiền LP giữ được.
+   Chữ tiêu đề hẹp như biển chỉ đường, chữ đọc có chân như trang báo, số liệu bằng chữ máy. Mỗi phần mở bằng một biển số. */
+:root{
+  --ground:#0f1012; --panel:#16171a; --raise:#1e2024; --well:#0a0b0d;
+  --ink:#eeeae0; --soft:#bfbaad; --muted:#8a867c; --line:rgba(238,234,224,.085); --line2:rgba(238,234,224,.17);
+  --amber:#f4b43c; --amber-dim:rgba(244,180,60,.13); --loss:#ff6a4d; --loss-dim:rgba(255,106,77,.13);
+  --gain:#59d39a; --gain-dim:rgba(89,211,154,.12); --sky:#8db4e0; --sky-dim:rgba(141,180,224,.13);
+  --f-sign:"Barlow Condensed","Arial Narrow",ui-sans-serif,system-ui,sans-serif;
+  --f-read:"Literata",Georgia,"Times New Roman",serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-io:cubic-bezier(.65,0,.35,1);
+  --spring:cubic-bezier(.34,1.4,.5,1);
+  --nav:62px; --wrap:1180px;
+  color-scheme:dark;
+}
+@supports (transition-timing-function:linear(0,1)){
+  :root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav) + 16px)}
+body{background:var(--ground);color:var(--ink);font:400 17px/1.65 var(--f-read);font-optical-sizing:auto;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:clip}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--ground)}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--wrap);margin:0 auto}
+h1,h2,h3,.sign{font-family:var(--f-sign);font-weight:700;letter-spacing:-.005em;line-height:.98;margin:0;text-wrap:balance}
+h2{font-size:clamp(40px,6vw,76px)}
+h3{font-size:24px;font-weight:650;line-height:1.1}
+p{margin:0}
+.label{font:500 13px/1.2 var(--f-sign);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--f-mono);font-size:12.5px}
+.num{font-variant-numeric:tabular-nums}
+.lede{color:var(--soft);font-size:19px;line-height:1.6;max-width:56ch}
+.g{color:var(--gain)} .l{color:var(--loss)} .a{color:var(--amber)}
+.skip{position:absolute;left:12px;top:-60px;z-index:90;background:var(--amber);color:#1a1206;padding:10px 14px;border-radius:8px;font-family:var(--f-sign)}
+.skip:focus{top:12px}
+
+/* thuật ngữ: rê chuột hoặc chạm để xem nghĩa */
+.term{border-bottom:1px dashed var(--muted);cursor:help;position:relative;white-space:nowrap}
+.term::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 10px);width:max-content;max-width:min(280px,80vw);white-space:normal;
+  padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--ground);font:500 14px/1.45 var(--f-read);z-index:20;pointer-events:none;
+  opacity:0;transform:translate(-50%,6px);transition:opacity .2s,transform .25s var(--ease)}
+.term:hover::after,.term:focus::after{opacity:1;transform:translate(-50%,0)}
+@media (max-width:760px){.term::after{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:auto;max-width:none;transform:translateY(8px)}.term:hover::after,.term:focus::after{transform:none}}
+
+/* nhãn nguồn số liệu */
+.src{display:inline-flex;align-items:center;gap:6px;font:600 11.5px/1 var(--f-sign);letter-spacing:.1em;text-transform:uppercase;padding:5px 8px 4px;border-radius:5px;
+  text-decoration:none;vertical-align:middle;white-space:nowrap;transition:background-color .2s}
+.src::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.src-real{color:var(--gain);background:var(--gain-dim)} .src-sim{color:var(--amber);background:var(--amber-dim)} .src-guess{color:var(--soft);background:var(--line)}
+a.src:hover{background:var(--raise)}
+
+/* ---------- điều hướng: các bước như biển số ---------- */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;height:var(--nav);
+  margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));
+  padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));
+  background:color-mix(in srgb,var(--ground) 84%,transparent);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);border-bottom:1px solid var(--line)}
+.nav .wrap{height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 21px/1 var(--f-sign);letter-spacing:.01em}
+.brand i{width:26px;height:26px;border-radius:6px;border:2px solid var(--amber);position:relative;flex:none}
+.brand i::before{content:"";position:absolute;left:4px;right:4px;top:9px;height:4px;background:repeating-linear-gradient(90deg,var(--amber) 0 4px,transparent 4px 7px)}
+.steps-nav{position:relative;display:flex;gap:2px;font:500 15px/1 var(--f-sign);letter-spacing:.02em}
+.steps-nav a{position:relative;z-index:1;display:flex;align-items:center;gap:7px;text-decoration:none;color:var(--soft);padding:9px 10px;border-radius:8px;transition:color .2s}
+.steps-nav a b{font:600 12px/1 var(--f-mono);width:20px;height:20px;border-radius:5px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line2);color:var(--muted);transition:background-color .3s,color .3s,box-shadow .3s}
+.steps-nav a:hover,.steps-nav a[aria-current="true"]{color:var(--ink)}
+.steps-nav a[aria-current="true"] b{background:var(--amber);color:#1b1306;box-shadow:none}
+.steps-nav a[data-done] b{color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.steps-nav .pill{position:absolute;left:0;top:0;height:100%;width:1px;border-radius:8px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);
+  transform-origin:0 0;opacity:0;transition:transform .5s var(--spring),opacity .3s}
+.progress{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--amber);transform-origin:0 50%;transform:scaleX(0)}
+@supports (animation-timeline:scroll()){ .progress{animation:grow linear both;animation-timeline:scroll(root)} @keyframes grow{to{transform:scaleX(1)}} }
+.menu-btn{display:none;width:44px;height:44px;border-radius:10px;align-items:center;justify-content:center}
+@media (max-width:1080px){.steps-nav{display:none}.menu-btn{display:inline-flex}}
+.sheet{position:fixed;inset:0;z-index:80;background:var(--ground);padding:calc(env(safe-area-inset-top,0px) + 14px) max(20px,env(safe-area-inset-right,0px)) 24px max(20px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity .25s,transform .4s var(--ease)}
+.sheet[data-open]{opacity:1;transform:none;pointer-events:auto}
+.sheet ol{list-style:none;margin:24px 0 0;padding:0}
+.sheet a{display:flex;gap:14px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line);font:700 30px/1.1 var(--f-sign);text-decoration:none}
+.sheet a b{font:500 14px var(--f-mono);color:var(--amber)}
+
+/* ---------- nút ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border-radius:10px;font:650 18px/1 var(--f-sign);letter-spacing:.02em;text-decoration:none;
+  background:var(--amber);color:#1b1306;transition:transform .35s var(--spring),background-color .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0) scale(.97);transition-duration:.1s}
+.btn svg{transition:transform .35s var(--spring)}
+.btn:hover svg{transform:translateX(4px)}
+.btn-ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn-ghost:hover{background:var(--raise)}
+.btn[disabled]{opacity:.6;cursor:progress;transform:none}
+.card{background:var(--panel);border-radius:16px;box-shadow:inset 0 0 0 1px var(--line)}
+
+/* ---------- vạch kẻ đường giữa các phần ---------- */
+.lane{height:4px;margin:0 auto;max-width:var(--wrap);background:repeating-linear-gradient(90deg,var(--amber) 0 34px,transparent 34px 64px);opacity:.35}
+
+/* ---------- 1. câu hỏi ---------- */
+.hero{padding-block:clamp(40px,6vw,80px) 56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:40px 44px;align-items:start}
+.hero h1{font-size:clamp(46px,5.9vw,84px);font-weight:800;line-height:.92;letter-spacing:-.01em}
+.hero h1 .line{display:block}
+.hero h1 em{font-style:normal;color:var(--amber)}
+.hero .lede{margin-top:24px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.howto{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.tldr{padding:22px 24px;display:grid;gap:14px}
+.tldr ol{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:t}
+.tldr li{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:baseline;counter-increment:t}
+.tldr li > a{font:700 19px/1 var(--f-sign);text-decoration:none;color:var(--amber);display:flex;gap:6px}
+.tldr li > a::before{content:counter(t);font:500 12px var(--f-mono);color:var(--muted)}
+.tldr li p{color:var(--soft);font-size:16px}
+.readnums{padding:22px 24px;display:grid;gap:12px;align-content:start}
+.readnums ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.readnums li{display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:center;font-size:15px;color:var(--soft)}
+.readnums li .src{justify-self:start}
+@media (max-width:960px){.hero,.howto{grid-template-columns:1fr}}
+@media (max-width:520px){.tldr li,.readnums li{grid-template-columns:1fr;gap:4px}}
+
+/* ô phát lại ngày 19/5 */
+.day{padding:16px;display:grid;gap:12px}
+.day-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.clock{font:600 30px/1 var(--f-sign);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.clock small{font:400 13px var(--f-mono);color:var(--muted);margin-left:8px;letter-spacing:0}
+.stage{position:relative;aspect-ratio:16/10;border-radius:12px;background:var(--well);overflow:hidden;max-width:100%}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.strip{position:relative;height:46px;border-radius:8px;background:var(--well);overflow:hidden;cursor:pointer}
+.strip canvas{position:absolute;inset:0;width:100%;height:100%}
+.strip .head{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--amber)}
+.versus{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.versus div{padding:12px 14px;border-radius:10px;background:var(--well);display:grid;gap:4px}
+.versus strong{font:700 30px/1 var(--f-sign);font-variant-numeric:tabular-nums}
+.versus span{font-size:14px;color:var(--soft)}
+.day-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.icon-btn{flex:none;width:44px;height:44px;border-radius:10px;display:inline-grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line2);transition:background-color .2s}
+.icon-btn:hover{background:var(--raise)}
+
+/* màn mở trang: một chuỗi duy nhất. Dòng tiêu đề mở bằng mặt nạ clip-path, phần khác trượt lên. */
+@media (prefers-reduced-motion:no-preference){
+  .hero h1 .line{animation:unmask .9s var(--ease-io) both}
+  .hero h1 .line:nth-child(2){animation-delay:.09s}.hero h1 .line:nth-child(3){animation-delay:.18s}
+  .rise{animation:rise .9s var(--ease) both}
+  .d1{animation-delay:.35s}.d2{animation-delay:.48s}.d3{animation-delay:.62s}
+  @keyframes unmask{from{clip-path:inset(0 0 100% 0);transform:translateY(30%)}to{clip-path:inset(0 0 -10% 0)}}
+  @keyframes rise{from{opacity:0;transform:translateY(22px)}}
+}
+
+/* ---------- khung chung các phần ---------- */
+.sec{padding-block:clamp(72px,9vw,120px)}
+.plate{display:inline-flex;align-items:stretch;border:2px solid var(--amber);border-radius:8px;overflow:hidden;font-family:var(--f-sign);margin-bottom:22px}
+.plate b{background:var(--amber);color:#1b1306;font-weight:800;font-size:22px;padding:4px 11px;display:grid;place-items:center}
+.plate span{padding:6px 12px 4px;font-weight:600;font-size:17px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+.sec-head{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px 56px;align-items:end;margin-bottom:28px}
+.point{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;padding:20px 24px;margin-bottom:28px;border-radius:14px;background:var(--amber-dim);color:var(--ink)}
+.point svg{color:var(--amber);margin-top:4px}
+.point p{font:600 clamp(22px,2.6vw,30px)/1.2 var(--f-sign);letter-spacing:.005em;text-wrap:balance}
+@media (max-width:900px){.sec-head{grid-template-columns:1fr}}
+
+/* hiện dần theo cuộn: chạy bằng dòng thời gian cuộn của CSS, không cần JS. Trình duyệt không hỗ trợ thì hiện sẵn. */
+@supports (animation-timeline:view()){
+  @media (prefers-reduced-motion:no-preference){
+    .rv{animation:rv linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
+    .rv-h{animation:rvh linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+    @keyframes rv{from{opacity:.001;transform:translateY(36px)}}
+    @keyframes rvh{from{clip-path:inset(0 0 100% 0);transform:translateY(24px)}to{clip-path:inset(0 0 -12% 0)}}
+  }
+}
+
+/* ---------- 2. vấn đề: ba khung truyện ---------- */
+.comic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.panel{padding:20px;display:grid;gap:14px;align-content:start;position:relative;overflow:hidden}
+.panel .label{color:var(--amber)}
+.panel p{color:var(--soft);font-size:16px}
+.board{display:grid;gap:8px}
+.board div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px;border-radius:9px;background:var(--well)}
+.board span{font-size:14.5px;color:var(--soft)}
+.board strong{font:700 28px/1 var(--f-sign);font-variant-numeric:tabular-nums}
+.tick{display:inline-block}
+.coin{flex:none;width:46px;height:46px;border-radius:50%;background:var(--loss);color:#2a0d06;display:grid;place-items:center;font:800 16px var(--f-sign)}
+.route{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;border-radius:9px;background:var(--well);font-size:14.5px;color:var(--soft)}
+.route b{font:700 22px var(--f-sign);color:var(--ink)}
+.route i{flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--loss) 0 6px,transparent 6px 11px)}
+@supports (animation-timeline:view()){
+  @media (prefers-reduced-motion:no-preference){
+    .comic .panel{animation:rv linear both;animation-timeline:view();animation-range:entry 0% cover 35%}
+    .comic .tick{animation:flip linear both;animation-timeline:view();animation-range:entry 30% cover 40%}
+    .comic .coin{animation:drop linear both;animation-timeline:view();animation-range:entry 40% cover 45%}
+    @keyframes flip{from{transform:translateY(60%);opacity:0}}
+    @keyframes drop{from{transform:translateY(-60px) rotate(-90deg);opacity:0}}
+  }
+}
+.problem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.flow{padding:18px;overflow-x:auto}
+.flow svg{width:100%;min-width:520px;height:auto;display:block}
+.flow .node rect{fill:var(--raise);stroke:var(--line2)}
+.flow text{fill:var(--ink);font:600 17px var(--f-sign);letter-spacing:.02em}
+.flow .sub{fill:var(--muted);font:400 11.5px var(--f-mono);letter-spacing:0}
+.flow path.wire{fill:none;stroke-width:2;stroke-dasharray:4 9}
+@media (prefers-reduced-motion:no-preference){ .flow path.wire{animation:dash 1.6s linear infinite} }
+@keyframes dash{to{stroke-dashoffset:-26}}
+.calc{padding:22px;display:grid;gap:16px;align-content:start}
+.big-out{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;font-size:16px;color:var(--soft)}
+.big-out strong{font:700 44px/1 var(--f-sign);font-variant-numeric:tabular-nums;color:var(--loss)}
+.formula{font-family:var(--f-mono);font-size:13px;color:var(--soft);padding:10px 12px;border-radius:9px;background:var(--well);overflow-x:auto;white-space:nowrap}
+.note{font-size:14.5px;color:var(--muted);line-height:1.55}
+@media (max-width:960px){.comic,.problem{grid-template-columns:1fr}}
+
+/* thanh kéo */
+.slider{display:grid;gap:4px}
+.slider-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15.5px}
+.slider-top output{font:500 15px var(--f-mono);font-variant-numeric:tabular-nums}
+.tag{display:inline-flex;align-items:center;font:600 13px/1 var(--f-sign);letter-spacing:.08em;text-transform:uppercase;padding:5px 9px 4px;border-radius:999px;background:var(--amber-dim);color:var(--amber);white-space:nowrap;transition:background-color .3s,color .3s}
+.tag[data-k="storm"]{background:var(--loss-dim);color:var(--loss)}
+.tag[data-k="calm"]{background:var(--gain-dim);color:var(--gain)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--amber) var(--p,50%),var(--line2) var(--p,50%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--amber) var(--p,50%),var(--line2) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:6px;background:var(--ink);box-shadow:0 0 0 5px rgba(244,180,60,.22);transition:transform .3s var(--spring)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:6px;background:var(--ink);box-shadow:0 0 0 5px rgba(244,180,60,.22)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.18) rotate(45deg)}
+.ticks{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+
+/* ---------- 3. cách sửa ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{padding:22px;display:grid;gap:10px;align-content:start}
+.step .label{color:var(--amber)}
+.step p{color:var(--soft);font-size:16px}
+.step code{font-family:var(--f-mono);font-size:13px;color:var(--ink);background:var(--well);padding:2px 6px;border-radius:6px}
+.curve{margin-top:14px;padding:22px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:center}
+.curve svg{width:100%;height:auto;display:block;overflow:visible}
+.curve-side{display:grid;gap:16px}
+.fee-big{font:800 84px/1 var(--f-sign);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--amber)}
+@media (max-width:900px){.steps,.curve{grid-template-columns:1fr}}
+.axis text{fill:var(--muted);font:400 11px var(--f-mono)}
+.grid line{stroke:var(--line);stroke-dasharray:2 4}
+
+/* bộ đếm số kiểu đồng hồ cơ: mỗi chữ số là một cột 0–9 trượt dọc (chỉ transform) */
+.odo{display:inline-flex;overflow:hidden;height:1em;line-height:1;vertical-align:bottom}
+.odo .c{display:inline-block;height:1em;white-space:pre}
+.odo .d{display:inline-block;height:1em;overflow:hidden}
+.odo .d > span{display:flex;flex-direction:column;transition:transform .9s var(--spring)}
+.odo .d > span > i{font-style:normal;height:1em;display:block}
+
+/* ---------- 4. bằng chứng ---------- */
+.subhead{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin:48px 0 16px;scroll-margin-top:calc(var(--nav) + 16px)}
+.subhead h3{font-size:clamp(28px,3vw,38px)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;position:relative}
+.tabs button{min-height:48px;padding:0 16px;border-radius:9px;font:600 18px/1.1 var(--f-sign);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background-color .2s,color .2s,box-shadow .2s}
+.tabs button small{display:block;font:400 12px var(--f-mono);color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--raise);color:var(--ink);box-shadow:inset 0 0 0 2px var(--amber)}
+.real{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
+.real > .card{padding:22px}
+.month-card{view-transition-name:month}
+.bars-card{view-transition-name:bars}
+.replay{position:relative}
+.replay svg{width:100%;height:auto;display:block}
+.cover{position:absolute;top:0;bottom:0;right:0;background:var(--panel);transform-origin:100% 50%;transform:scaleX(0);pointer-events:none}
+.playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--amber);pointer-events:none;opacity:0}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.readout div{padding:12px 14px;border-radius:10px;background:var(--well)}
+.readout b{display:block;font:700 24px/1.1 var(--f-sign);font-variant-numeric:tabular-nums;margin-top:6px}
+.bars{display:grid;gap:13px}
+.hbar{display:grid;gap:6px}
+.hbar-top{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.hbar-top b{font:500 14px var(--f-mono);font-variant-numeric:tabular-nums}
+.hbar-track{position:relative;height:10px;border-radius:6px;background:var(--well)}
+.hbar-track i{position:absolute;top:0;bottom:0;border-radius:6px;transform-origin:0 50%;transition:transform .8s var(--spring),background-color .3s}
+.hbar-track::after{content:"";position:absolute;top:-3px;bottom:-3px;left:var(--zero,50%);width:1px;background:var(--line2)}
+.hbar[data-me] .hbar-top span{color:var(--amber);font-weight:600}
+@media (max-width:960px){.real{grid-template-columns:1fr}.readout{grid-template-columns:1fr 1fr}}
+.chart-card{padding:22px}
+.chart-card svg{width:100%;height:auto;display:block}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-top:10px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:18px;height:3px;border-radius:2px}
+.lab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.exp{padding:22px;display:grid;gap:14px;align-content:start}
+.exp p{color:var(--soft);font-size:15.5px}
+.exp-ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.field{display:grid;gap:4px;font:500 13px var(--f-sign);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.field input{width:96px;min-height:46px;padding:0 10px;border-radius:9px;background:var(--well);border:1px solid var(--line2);font-family:var(--f-mono);font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.meter{height:4px;border-radius:4px;background:var(--well);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--amber);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s linear}
+.res{overflow-x:auto}
+.res table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res th{font:600 12px var(--f-sign);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.res th:first-child,.res td:first-child{text-align:left}
+.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--f-mono);font-size:12.5px;white-space:nowrap}
+.res td:first-child{font-family:var(--f-read);font-size:14px;white-space:normal}
+.res tbody tr{animation:rowin .5s var(--ease) both}
+@keyframes rowin{from{opacity:0;transform:translateX(-8px)}}
+.ok{color:var(--gain)} .warn{color:var(--amber)}
+.verdict{display:flex;gap:10px;align-items:center;font-size:15px;padding:10px 12px;border-radius:9px;background:var(--gain-dim);color:var(--gain)}
+.verdict[data-bad]{background:var(--amber-dim);color:var(--amber)}
+.cmd{margin-top:14px;padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.cmd pre{margin:0;font:13px/1.75 var(--f-mono);color:var(--soft);overflow-x:auto}
+.cmd pre b{color:var(--ink);font-weight:500}
+@media (max-width:1000px){.lab{grid-template-columns:minmax(0,1fr)}.cmd{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- 5. thử nếu ---------- */
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:16px}
+.preset{position:relative;text-align:left;padding:16px 16px 14px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:6px;align-content:start;
+  transition:transform .4s var(--spring),background-color .2s,box-shadow .25s}
+.preset:hover{transform:translateY(-3px);background:var(--raise)}
+.preset:active{transform:scale(.97);transition-duration:.1s}
+.preset[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--amber);background:var(--raise)}
+.preset .if{font:700 21px/1.05 var(--f-sign)}
+.preset .if::before{content:"Nếu ";color:var(--amber)}
+.preset small{font-size:14px;color:var(--muted);line-height:1.4}
+.preset .chip{justify-self:start;font:600 12.5px/1 var(--f-sign);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px 4px;border-radius:5px;background:var(--line);color:var(--muted);transition:background-color .3s,color .3s}
+.preset .chip[data-k="win"]{background:var(--gain-dim);color:var(--gain)}
+.preset .chip[data-k="lose"]{background:var(--loss-dim);color:var(--loss)}
+.room{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:14px;align-items:start}
+.knobs{padding:8px 22px 22px;display:grid;gap:6px}
+.knobs fieldset{border:0;margin:0;padding:14px 0 6px;display:grid;gap:14px;border-top:1px solid var(--line);min-width:0}
+.knobs fieldset:first-child{border-top:0}
+.knobs legend{font:700 19px var(--f-sign);letter-spacing:.03em;padding:0;margin-bottom:4px;color:var(--ink)}
+.knob{display:grid;gap:6px;min-width:0}
+.knob > span{font-size:15px;color:var(--soft)}
+.seg{display:inline-flex;flex-wrap:wrap;padding:3px;gap:3px;border-radius:9px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);position:relative;max-width:100%;justify-self:start}
+.seg button{position:relative;z-index:1;min-height:38px;padding:0 11px;border-radius:7px;font:600 15px/1 var(--f-sign);letter-spacing:.02em;color:var(--soft);font-variant-numeric:tabular-nums;transition:color .2s}
+.seg button[aria-checked="true"]{color:var(--ink)}
+.seg .thumb{position:absolute;left:0;top:0;width:10px;height:10px;border-radius:7px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--amber);transition:transform .45s var(--spring),width .45s var(--spring);pointer-events:none}
+.outcome{display:grid;gap:14px;view-transition-name:outcome;min-width:0}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.desk{padding:20px;display:grid;gap:14px;align-content:start;position:relative;transition:box-shadow .4s,opacity .3s}
+.desk[data-win]{box-shadow:inset 0 0 0 2px var(--gain)}
+.room[data-busy] .desk{opacity:.72}
+.desk-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px}
+.win{font:600 13px/1 var(--f-sign);letter-spacing:.06em;text-transform:uppercase;padding:6px 9px 5px;border-radius:5px;background:var(--gain-dim);color:var(--gain);opacity:0;transform:translateY(6px) scale(.9);transition:opacity .3s,transform .5s var(--spring)}
+.desk[data-win] .win{opacity:1;transform:none}
+.rows{display:grid;gap:12px}
+.row{display:grid;gap:6px}
+.row-top{display:flex;justify-content:space-between;gap:10px;font-size:15px;color:var(--soft)}
+.row-top b{font:500 14px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.bar{height:8px;border-radius:8px;background:var(--well);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:8px;transform-origin:0 50%;transform:scaleX(0);transition:transform .8s var(--spring)}
+.net{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-top:14px;border-top:1px dashed var(--line2);flex-wrap:wrap}
+.net strong{white-space:nowrap;font:800 clamp(30px,4vw,42px)/1 var(--f-sign);font-variant-numeric:tabular-nums;transition:color .3s}
+.why{padding:18px 22px;display:grid;gap:8px}
+.why p{font:650 22px/1.25 var(--f-sign);color:var(--ink)}
+.why ul{margin:0;padding-left:18px;color:var(--soft);font-size:15.5px;display:grid;gap:6px}
+.run-chart{padding:18px 22px}
+.run-chart svg{width:100%;height:auto;display:block}
+.run-chart path.mv{transition:d .7s var(--ease-io)}
+.outside{margin-top:16px;padding:22px 24px}
+.outside dl{margin:14px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}
+.outside dt{font:700 19px/1.15 var(--f-sign);margin-bottom:4px}
+.outside dd{margin:0;color:var(--soft);font-size:15.5px}
+@media (max-width:1000px){.room{grid-template-columns:1fr}}
+@media (max-width:700px){.duel,.outside dl{grid-template-columns:1fr}
+  .presets{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:4px max(16px,env(safe-area-inset-left,0px)) 8px;scrollbar-width:none}
+  .preset{flex:0 0 74%;scroll-snap-align:start}}
+::view-transition-old(outcome),::view-transition-old(month),::view-transition-old(bars){animation:vt-out .28s var(--ease) both}
+::view-transition-new(outcome),::view-transition-new(month),::view-transition-new(bars){animation:vt-in .5s var(--ease) both}
+@keyframes vt-out{to{opacity:0;transform:translateY(-10px);filter:blur(3px)}}
+@keyframes vt-in{from{opacity:0;transform:translateY(14px);filter:blur(3px)}}
+
+/* ---------- 6. ngoài đời ---------- */
+.world{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.who{padding:22px;display:grid;gap:8px;text-decoration:none;transition:background-color .25s,transform .45s var(--spring)}
+.who:hover{background:var(--raise);transform:translateY(-3px)}
+.who .label{display:flex;justify-content:space-between}
+.who p{color:var(--soft);font-size:16px}
+.who svg{transition:transform .35s var(--spring)}
+.who:hover svg{transform:translate(3px,-3px)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.stat{padding:22px;display:grid;gap:8px;align-content:start}
+.stat strong{font:800 44px/1 var(--f-sign);font-variant-numeric:tabular-nums}
+.stat p{color:var(--soft);font-size:15.5px}
+@media (max-width:900px){.world,.stats{grid-template-columns:1fr}}
+
+/* ---------- 7. hỏi đáp ---------- */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:start}
+.faq details{border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);transition:background-color .25s}
+.faq details[open]{background:var(--raise)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:14px;align-items:center;padding:18px 20px;font:650 20px/1.15 var(--f-sign);min-height:44px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary svg{flex:none;transition:transform .45s var(--spring);color:var(--muted)}
+.faq details[open] summary svg{transform:rotate(135deg);color:var(--amber)}
+.faq .ans{padding:0 20px 20px;color:var(--soft);font-size:16px}
+@media (prefers-reduced-motion:no-preference){ .faq details[open] .ans{animation:rise .45s var(--ease)} }
+@media (max-width:900px){.faq{grid-template-columns:1fr}}
+
+footer{padding-block:48px calc(48px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;color:var(--soft);font-size:15px}
+footer h3{color:var(--ink);font-size:30px;margin-bottom:10px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+footer a{color:var(--ink);text-underline-offset:3px;text-decoration-color:var(--line2);transition:text-decoration-color .2s}
+footer a:hover{text-decoration-color:var(--amber)}
+@media (max-width:900px){footer{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+</style>
+
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua, đến nội dung chính</a>
+
+<header class="nav" id="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Phí giờ cao điểm, về đầu trang"><i aria-hidden="true"></i>Phí giờ cao điểm</a>
+    <nav class="steps-nav" aria-label="Các bước">
+      <span class="pill" aria-hidden="true"></span>
+      <a href="#cau-hoi"><b>1</b>Câu hỏi</a>
+      <a href="#van-de"><b>2</b>Vấn đề</a>
+      <a href="#cach-sua"><b>3</b>Cách sửa</a>
+      <a href="#bang-chung"><b>4</b>Bằng chứng</a>
+      <a href="#thu-neu"><b>5</b>Thử “nếu”</a>
+      <a href="#ngoai-doi"><b>6</b>Ngoài đời</a>
+      <a href="#hoi-dap"><b>7</b>Hỏi đáp</a>
+    </nav>
+    <button class="menu-btn" id="menuBtn" aria-label="Mở danh sách các bước" aria-expanded="false" aria-controls="sheet">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </button>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</header>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Các bước" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <span class="brand"><i aria-hidden="true"></i>Phí giờ cao điểm</span>
+    <button class="menu-btn" style="display:inline-flex" id="sheetClose" aria-label="Đóng">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <ol>
+    <li><a href="#cau-hoi"><b>1</b>Câu hỏi</a></li><li><a href="#van-de"><b>2</b>Vấn đề</a></li><li><a href="#cach-sua"><b>3</b>Cách sửa</a></li>
+    <li><a href="#bang-chung"><b>4</b>Bằng chứng</a></li><li><a href="#thu-neu"><b>5</b>Thử “nếu”</a></li><li><a href="#ngoai-doi"><b>6</b>Ngoài đời</a></li><li><a href="#hoi-dap"><b>7</b>Hỏi đáp</a></li>
+  </ol>
+</div>
+
+<main id="main" lang="vi">
+
+<!-- ======================= 1. CÂU HỎI ======================= -->
+<section class="hero wrap" id="cau-hoi" aria-labelledby="h1">
+  <div>
+    <p class="label rise">Đề tài DeFi · Tiền số và công nghệ blockchain</p>
+    <h1 id="h1" style="margin-top:18px">
+      <span class="line">Ngày giá ETH sập,</span>
+      <span class="line">người góp vốn</span>
+      <span class="line">mất tiền <em>vào đâu?</em></span>
+    </h1>
+    <p class="lede rise d1">Trang này trả lời câu đó bằng giá ETH thật, rồi thử một cách sửa: cho sàn tự tăng phí lúc giá loạn và tự hạ lúc giá yên, giống Grab tăng giá giờ cao điểm. Đề tài gọi cách này là <strong>phí giờ cao điểm</strong>.</p>
+    <div class="cta rise d2">
+      <a class="btn" href="#van-de">Bắt đầu từ bước 2
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn btn-ghost" href="#thu-neu">Tự thử “nếu”</a>
+    </div>
+  </div>
+
+  <figure class="card day rise d2" style="margin:0" aria-labelledby="dayCap">
+    <div class="day-top">
+      <div><p class="label" id="dayCap">Phát lại ngày 19/5/2021</p><div class="clock num" id="dayClock">00:00<small>UTC</small></div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="src src-real" href="#bang-chung">Giá thật Binance</a><a class="src src-sim" href="#kiem-chung">Kết quả mô phỏng</a></div>
+    </div>
+    <div class="stage"><canvas id="dayCanvas" role="img" aria-label="Giá ETH ngày 19/5/2021 từng phút. Giá của quầy đi theo bậc, vùng vàng là vùng phí, nở rộng ra khi giá sập buổi trưa."></canvas></div>
+    <div class="strip" title="Bấm để tua"><canvas id="dayStrip" aria-hidden="true"></canvas><div class="head" id="dayHead"></div></div>
+    <div class="versus">
+      <div><span>Quầy phí cố định 0,3%</span><strong class="num l" id="vsFixed">0,0 tr</strong></div>
+      <div><span>Quầy phí giờ cao điểm · <b class="num a" id="vsFee">0,30%</b></span><strong class="num a" id="vsVol">0,0 tr</strong></div>
+    </div>
+    <div class="day-foot">
+      <span>Tiền LP lời hoặc lỗ trên mỗi 1 tỷ góp vốn, cộng dồn từ 00:00. Bấm dải dưới để tua.</span>
+      <button class="icon-btn" id="dayPause" aria-label="Tạm dừng phát lại" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+      </button>
+    </div>
+  </figure>
+
+  <div class="howto rise d3">
+    <div class="card tldr">
+      <p class="label">Đọc trong 30 giây</p>
+      <ol>
+        <li><a href="#van-de">Vấn đề</a><p>Sàn phi tập trung luôn bán theo giá cũ. Giá càng nhảy, dân lướt sóng càng lấy được nhiều tiền của người góp vốn.</p></li>
+        <li><a href="#cach-sua">Cách sửa</a><p>Sàn tự đo độ loạn của giá, loạn thì tăng phí để chặn dân lướt sóng, yên thì giữ phí thấp cho khách thường.</p></li>
+        <li><a href="#bang-chung">Kết quả</a><p id="tldrResult">Ngày 19/5/2021, mỗi 1 tỷ góp vốn mất 7,9 triệu với phí cố định, chỉ mất 3,4 triệu với phí giờ cao điểm.</p></li>
+      </ol>
+    </div>
+    <div class="card readnums">
+      <p class="label">Cách đọc số trên trang</p>
+      <ul>
+        <li><span class="src src-real">Thật</span>Giá ETH/USDT từng phút, tải từ Binance.</li>
+        <li><span class="src src-sim">Mô phỏng</span>Tiền lời lỗ của quầy, do máy tính tính ra theo mô hình. Không phải sổ sách của một sàn có thật.</li>
+        <li><span class="src src-guess">Giả định</span>Khách thường bỏ đi nhanh cỡ nào khi phí tăng. Phần yếu nhất, đổi được ở bước 5.</li>
+      </ul>
+      <p class="note">Bấm vào nhãn ở các con số để đi tới chỗ tự kiểm chứng.</p>
+    </div>
+  </div>
+</section>
+
+<div class="lane" aria-hidden="true"></div>
+
+<!-- ======================= 2. VẤN ĐỀ ======================= -->
+<section class="sec" id="van-de" aria-labelledby="t2">
+  <div class="wrap">
+    <div class="plate"><b>2</b><span>Vấn đề</span></div>
+    <div class="sec-head">
+      <h2 id="t2" class="rv-h">Quầy đổi tiền luôn chậm hơn bảng giá</h2>
+      <p class="lede rv">Hãy nghĩ sàn phi tập trung như một quầy đổi tiền tự động, vốn do nhiều người góp chung (gọi là <span class="term" tabindex="0" data-tip="Liquidity provider: người góp tiền vào quầy để kiếm phí giao dịch.">LP</span>). Quầy không tự biết giá ngoài thị trường, nó chỉ đổi giá khi có người giao dịch.</p>
+    </div>
+    <div class="point rv"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><p>Mỗi lần giá ngoài thị trường đổi, có người được ăn chênh lệch. Tiền đó là tiền của LP.</p></div>
+
+    <div class="comic" aria-label="Ví dụ ba bước, số làm tròn cho dễ hiểu">
+      <article class="card panel">
+        <span class="label">Bước 1 · 9:00:00</span>
+        <div class="board">
+          <div><span>Binance</span><strong class="g"><span class="tick">3.030 $</span></strong></div>
+          <div><span>Quầy trên blockchain</span><strong>3.000 $</strong></div>
+        </div>
+        <p>Giá 1 ETH ở Binance vừa tăng 1%. Quầy chưa ai giao dịch nên vẫn treo giá cũ.</p>
+      </article>
+      <article class="card panel">
+        <span class="label">Bước 2 · 9:00:12</span>
+        <div class="route"><span>Mua ở quầy<br><b class="num">3.000 $</b></span><i aria-hidden="true"></i><span style="text-align:right">Bán ở Binance<br><b class="num">3.030 $</b></span></div>
+        <p><span class="term" tabindex="0" data-tip="Người canh chênh lệch giá giữa hai nơi, mua chỗ rẻ bán chỗ đắt. Tiếng Anh: arbitrageur.">Dân lướt sóng</span> thấy ngay, mua ETH rẻ ở quầy rồi bán lại ở Binance. Chỉ mất một khối, 12 giây.</p>
+      </article>
+      <article class="card panel">
+        <span class="label">Bước 3 · kết quả</span>
+        <div style="display:flex;align-items:center;gap:14px"><span class="coin" aria-hidden="true">30$</span><p style="color:var(--ink);font-size:17px">Dân lướt sóng lời <b class="l">30 $</b>. Quầy bán rẻ 30 $, nên LP mất đúng 30 $.</p></div>
+        <p>Phí là hàng rào duy nhất: giá lệch chưa vượt mức phí thì lướt sóng không có lời. Phí cao chặn được họ, nhưng phí cao quá thì <span class="term" tabindex="0" data-tip="Người đổi tiền vì cần dùng, không canh chênh lệch giá. Phí họ trả là nguồn lời của LP.">khách thường</span> bỏ đi.</p>
+      </article>
+    </div>
+
+    <div class="problem">
+      <div class="card flow rv">
+        <svg viewBox="0 0 640 300" role="img" aria-labelledby="flowT">
+          <title id="flowT">Dòng tiền: giá thật từ sàn lớn đến quầy, dân lướt sóng lấy tiền của quầy, khách thường trả phí cho quầy</title>
+          <path class="wire" d="M200 62 C 260 62, 250 140, 300 140" stroke="var(--soft)"/>
+          <path class="wire" d="M300 172 C 250 172, 260 238, 200 238" stroke="var(--loss)"/>
+          <path class="wire" d="M545 214 C 545 180, 500 156, 462 156" stroke="var(--gain)"/>
+          <g class="node"><rect x="16" y="30" width="184" height="64" rx="10"/><text x="32" y="58">Sàn lớn (Binance)</text><text class="sub" x="32" y="78">giá thật, đổi liên tục</text></g>
+          <g class="node"><rect x="300" y="112" width="162" height="88" rx="12" style="stroke:var(--amber)"/><text x="316" y="142">Quầy của LP</text><text class="sub" x="316" y="162">x · y = L²</text><text class="sub" x="316" y="180" style="fill:var(--amber)">phí γ</text></g>
+          <g class="node"><rect x="16" y="206" width="184" height="64" rx="10"/><text x="32" y="234" style="fill:var(--loss)">Dân lướt sóng</text><text class="sub" x="32" y="254">mua rẻ ở quầy</text></g>
+          <g class="node"><rect x="470" y="214" width="154" height="64" rx="10"/><text x="486" y="242" style="fill:var(--gain)">Khách thường</text><text class="sub" x="486" y="262">trả phí vì cần</text></g>
+          <text class="sub" x="214" y="112">giá đổi</text>
+          <text class="sub" x="214" y="200" style="fill:var(--loss)">lấy tiền LP</text>
+          <text class="sub" x="500" y="150" style="fill:var(--gain)">phí</text>
+        </svg>
+      </div>
+      <div class="card calc rv">
+        <div class="slider">
+          <div class="slider-top"><label for="lvrSigma">Giá thường chạy lên xuống bao nhiêu trong ngày</label><output id="lvrSigmaOut" for="lvrSigma" class="num">±5%</output></div>
+          <input type="range" id="lvrSigma" min="1" max="15" step="0.5" value="5">
+          <div class="ticks"><span>±1% · rất yên</span><span id="lvrSigmaTag" class="tag">Sóng gió</span><span>±15% · đang sập</span></div>
+        </div>
+        <div class="big-out"><span>Nếu quầy không thu phí, mỗi ngày LP mất khoảng</span><strong id="lvrOut" class="num">312.000 đ</strong><span>trên 1 tỷ. <a class="src src-sim" href="#kiem-chung">Công thức, đã kiểm</a></span></div>
+        <div class="formula">khoản mất mỗi ngày = (độ loạn)² ÷ 8 × vốn · Milionis và cộng sự, 2022</div>
+        <p class="note">Độ loạn gấp đôi thì khoản mất gấp bốn. Ngày yên con số nhỏ, ngày sập thì rất lớn, nên không có một mức phí cố định nào hợp cho cả hai.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="lane" aria-hidden="true"></div>
+
+<!-- ======================= 3. CÁCH SỬA ======================= -->
+<section class="sec" id="cach-sua" aria-labelledby="t3">
+  <div class="wrap">
+    <div class="plate"><b>3</b><span>Cách sửa</span></div>
+    <div class="sec-head">
+      <h2 id="t3" class="rv-h">Quầy tự đo độ loạn, rồi tự đặt phí</h2>
+      <p class="lede rv">Không cần nguồn giá bên ngoài. Quầy chỉ nhìn giá của chính nó, nên không phải tin hay trả tiền cho ai.</p>
+    </div>
+    <div class="point rv"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><p>Ngày yên phí đứng ở 0,3% như mọi sàn. Giá càng loạn phí càng cao, tối đa 2%.</p></div>
+    <div class="steps">
+      <article class="card step rv"><span class="label">Bước 1 · đo</span><h3>Nhìn giá 5 phút một lần</h3><p>Ghi giá quầy sau mỗi 25 khối. Lấy trung bình độ nhảy, nghiêng về gần đây: số liệu của 1 giờ trước chỉ còn nửa trọng số.</p></article>
+      <article class="card step rv"><span class="label">Bước 2 · tính</span><h3>Phí tỷ lệ với độ loạn</h3><p><code>phí = 8 × độ loạn × √(Δt/2)</code>. Hệ số 8 chọn bằng mô phỏng: thua ít nhất so với mức phí lý tưởng ở mọi độ loạn đến ±10%/ngày.</p></article>
+      <article class="card step rv"><span class="label">Bước 3 · chặn hai đầu</span><h3>Sàn 0,3%, trần 2%</h3><p>Không thấp hơn 0,3%, là mức thu được nhiều phí nhất từ khách thường trong mô hình. Không quá 2% để khách còn giao dịch.</p></article>
+    </div>
+    <div class="card curve rv">
+      <svg id="feeCurve" viewBox="0 0 640 300" role="img" aria-labelledby="feeCurveT"><title id="feeCurveT">Đường phí theo độ loạn: đứng ở 0,3% khi giá yên, tăng dần khi giá chạy quá ±4,5% mỗi ngày, chạm trần 2% ở ±30%</title></svg>
+      <div class="curve-side">
+        <div class="slider">
+          <div class="slider-top"><label for="feeSigma">Độ loạn trong ngày</label><output id="feeSigmaOut" for="feeSigma" class="num">±7%</output></div>
+          <input type="range" id="feeSigma" min="0" max="1000" step="1" value="560">
+          <div class="ticks"><span>±1%</span><span id="feeSigmaTag" class="tag">Sóng gió</span><span>±30%</span></div>
+        </div>
+        <div><span class="label">Phí quầy đặt</span><div class="fee-big num" id="feeBig">0,45%</div></div>
+        <p class="note" id="feeExplain"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="lane" aria-hidden="true"></div>
+
+<!-- ======================= 4. BẰNG CHỨNG ======================= -->
+<section class="sec" id="bang-chung" aria-labelledby="t4">
+  <div class="wrap">
+    <div class="plate"><b>4</b><span>Bằng chứng</span></div>
+    <div class="sec-head">
+      <h2 id="t4" class="rv-h">Bốn tháng giá thật, và máy của bạn tự chạy lại</h2>
+      <p class="lede rv">Giá ETH/USDT từng phút tải từ <a href="https://data.binance.vision" target="_blank" rel="noopener">data.binance.vision</a>, nội suy xuống từng khối 12 giây. Mọi con số dưới đây đều chạy lại được ngay trên trang.</p>
+    </div>
+    <div class="point rv"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><p>Cả bốn tháng, phí giờ cao điểm không thua phí cố định 0,3%. Tháng có bão thì hơn rõ, tháng yên thì bằng.</p></div>
+
+    <div class="tabs rv" role="tablist" aria-label="Chọn tháng" id="monthTabs"></div>
+    <div class="real">
+      <div class="card month-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 id="monthTitle">Tháng 5/2021</h3>
+          <button class="btn" id="replayBtn" style="min-height:42px">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg><span>Phát lại tháng này</span></button>
+        </div>
+        <div class="replay" id="replay">
+          <svg id="replaySvg" viewBox="0 0 640 396" role="img" aria-label="Giá ETH trong tháng và tiền LP cộng dồn của hai kiểu phí"></svg>
+          <div class="cover" id="replayCover" aria-hidden="true"></div>
+          <div class="playhead" id="playhead" aria-hidden="true"></div>
+        </div>
+        <div class="readout" aria-live="polite">
+          <div><span class="label">Phí cố định 0,3%</span><b id="roFixed" class="num">—</b></div>
+          <div><span class="label">Phí giờ cao điểm</span><b id="roVol" class="num a">—</b></div>
+          <div><span class="label">Phí đang đặt</span><b id="roFee" class="num">—</b></div>
+        </div>
+        <p class="note" id="replayNote" style="margin-top:12px">Dữ liệu giá đang tải…</p>
+      </div>
+      <div class="card bars-card">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap"><h3>Cả tháng, mọi kiểu phí</h3><a class="src src-sim" href="#kiem-chung">Báo cáo, E6</a></div>
+        <p class="note" style="margin:6px 0 16px">Triệu đồng trên 1 tỷ. Độ loạn cả năm của tháng này: <b id="annVol" class="num">—</b></p>
+        <div class="bars" id="monthBars"></div>
+      </div>
+    </div>
+
+    <div class="subhead"><h3>Ở mọi mức độ loạn</h3><a class="src src-sim" href="#kiem-chung">Báo cáo, E4 · 100 đường giá mỗi mức</a></div>
+    <div class="card chart-card rv">
+      <div class="slider" style="max-width:520px;margin-bottom:8px">
+        <div class="slider-top"><label for="e4Sigma">Chọn độ loạn để đọc từng đường</label><output id="e4SigmaOut" class="num" for="e4Sigma">±9%</output></div>
+        <input type="range" id="e4Sigma" min="0" max="1000" step="1" value="640">
+      </div>
+      <div style="overflow-x:auto"><svg id="e4Chart" viewBox="0 0 900 340" style="min-width:560px" role="img" aria-label="Tiền LP còn lại mỗi ngày theo độ loạn cho từng kiểu phí"></svg></div>
+      <div class="key" id="e4Key"></div>
+      <p class="note" id="e4Read" style="margin-top:10px"></p>
+    </div>
+
+    <div class="subhead" id="kiem-chung"><h3>Tự chạy lại bằng máy của bạn</h3><span class="note">Bộ mô phỏng Python của báo cáo, viết lại bằng JavaScript</span></div>
+    <div class="lab">
+      <article class="card exp rv" data-exp="e1">
+        <span class="label">E1 · công thức</span><h3>Khoản mất có đúng bằng độ loạn² ÷ 8?</h3>
+        <p>Cho quầy không thu phí, chạy 1 ngày ở 6 mức độ loạn, đo tiền dân lướt sóng lấy được rồi chia cho công thức.</p>
+        <div class="exp-ctrl">
+          <label class="field" for="e1Paths">Số đường giá<input id="e1Paths" type="number" min="10" max="1000" value="300"></label>
+          <label class="field" for="e1Seed">Hạt giống<input id="e1Seed" type="number" value="2026"></label>
+          <button class="btn" data-run>Chạy E1</button>
+        </div>
+        <div class="meter"><i></i></div><div class="res" aria-live="polite"></div>
+      </article>
+      <article class="card exp rv" data-exp="e3">
+        <span class="label">E3 · cú sốc 5 ngày</span><h3>2 ngày yên, 1 ngày bão, 2 ngày yên</h3>
+        <p>Độ loạn ±3% → ±10% → ±3%. Chạy cả 6 kiểu phí trên cùng một bộ đường giá, như báo cáo.</p>
+        <div class="exp-ctrl">
+          <label class="field" for="e3Paths">Số đường giá<input id="e3Paths" type="number" min="10" max="400" value="100"></label>
+          <label class="field" for="e3Seed">Hạt giống<input id="e3Seed" type="number" value="33"></label>
+          <button class="btn" data-run>Chạy E3</button>
+        </div>
+        <div class="meter"><i></i></div><div class="res" aria-live="polite"></div>
+      </article>
+      <article class="card exp rv" data-exp="e6">
+        <span class="label">E6 · giá thật</span><h3>Bốn tháng ETH/USDT</h3>
+        <p>Nội suy giá 1 phút xuống 5 khối mỗi phút, chạy 6 kiểu phí cho cả 4 tháng. Mất vài giây.</p>
+        <div class="exp-ctrl">
+          <label class="field" for="e6Paths">Số lần nội suy<input id="e6Paths" type="number" min="2" max="40" value="10"></label>
+          <label class="field" for="e6Seed">Hạt giống<input id="e6Seed" type="number" value="66"></label>
+          <button class="btn" data-run>Chạy E6</button>
+        </div>
+        <div class="meter"><i></i></div><div class="res" aria-live="polite"></div>
+      </article>
+    </div>
+    <div class="card cmd rv">
+      <pre aria-label="Lệnh chạy lại bằng Python"><span class="label">Hoặc chạy bản gốc bằng Python</span>
+<b>cd volfee-amm</b>
+pip install -r requirements.txt
+python -m sim.experiments.e1     <span style="color:var(--muted)"># công thức độ loạn²/8</span>
+python -m sim.experiments.e4     <span style="color:var(--muted)"># chọn hệ số 8, chạy trước E3</span>
+python -m sim.experiments.e3     <span style="color:var(--muted)"># cú sốc 5 ngày</span>
+python -m sim.experiments.e6     <span style="color:var(--muted)"># 4 tháng giá thật, đọc thư mục data/</span></pre>
+      <button class="btn btn-ghost" id="copyCmd" style="min-height:42px">Chép lệnh</button>
+    </div>
+  </div>
+</section>
+
+<div class="lane" aria-hidden="true"></div>
+
+<!-- ======================= 5. THỬ NẾU ======================= -->
+<section class="sec" id="thu-neu" aria-labelledby="t5">
+  <div class="wrap">
+    <div class="plate"><b>5</b><span>Thử “nếu”</span></div>
+    <div class="sec-head">
+      <h2 id="t5" class="rv-h">Nếu thị trường khác đi thì sao?</h2>
+      <p class="lede rv">Chọn một tình huống có sẵn, hoặc tự vặn từng nút. Hai quầy chạy trên cùng một bộ đường giá giả lập, mỗi lần chạy dưới 1 giây. <a class="src src-sim" href="#kiem-chung">Mô phỏng</a> <span class="src src-guess">Có giả định</span></p>
+    </div>
+    <div class="point rv"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><p>Phí giờ cao điểm thắng khi giá giật lên giật xuống liên tục. Nó không chặn được một cú trượt thẳng một chiều, và bạn tự thấy được điều đó ở đây.</p></div>
+
+    <div class="presets" id="presets" role="group" aria-label="Tình huống có sẵn"></div>
+
+    <div class="room" id="room">
+      <form class="card knobs" id="knobs" onsubmit="return false" aria-label="Các nút vặn">
+        <fieldset><legend>Thị trường</legend>
+          <div class="slider knob">
+            <div class="slider-top"><label for="kSigma">Độ loạn trong ngày</label><output id="kSigmaOut" class="num" for="kSigma">±5%</output></div>
+            <input type="range" id="kSigma" min="0" max="1000" step="1" value="474">
+            <div class="ticks"><span>±1%</span><span id="kSigmaTag" class="tag">Sóng gió</span><span>±30%</span></div>
+          </div>
+          <div class="knob"><span>Xu hướng cả kỳ</span><div class="seg" data-k="trend"></div></div>
+          <div class="knob"><span>Cú sốc 1 giờ giữa kỳ</span><div class="seg" data-k="shock"></div></div>
+          <div class="knob"><span>Thời gian</span><div class="seg" data-k="days"></div></div>
+        </fieldset>
+        <fieldset><legend>Con người</legend>
+          <div class="knob"><span>Khách thường nhạy phí <span class="src src-guess">giả định</span></span><div class="seg" data-k="gbar"></div></div>
+          <div class="knob"><span>Lượng khách thường</span><div class="seg" data-k="q0"></div></div>
+          <div class="knob"><span>Gas mỗi lần lướt sóng (quầy 1 tỷ)</span><div class="seg" data-k="gas"></div></div>
+          <div class="knob"><span>Kẻ xấu đẩy giá trước mỗi lần đo</span><div class="seg" data-k="attack"></div></div>
+        </fieldset>
+        <fieldset><legend>Thiết kế quầy</legend>
+          <div class="knob"><span>Tốc độ đo độ loạn</span><div class="seg" data-k="halfLife"></div></div>
+          <div class="knob"><span>Mức sàn phí</span><div class="seg" data-k="floor"></div></div>
+          <div class="knob"><span>Mức trần phí</span><div class="seg" data-k="cap"></div></div>
+          <div class="knob"><span>Quầy phí cố định để so</span><div class="seg" data-k="fixed"></div></div>
+        </fieldset>
+      </form>
+
+      <div class="outcome" id="outcome">
+        <div class="duel">
+          <article class="card desk" id="deskFixed">
+            <div class="desk-head"><span class="label" data-name>Phí cố định 0,3%</span><span class="win">Lời hơn</span></div>
+            <div class="rows" data-rows></div>
+            <div class="net"><span>LP còn lại</span><strong class="num" data-net>0 đ</strong></div>
+          </article>
+          <article class="card desk" id="deskVol">
+            <div class="desk-head"><span class="label a">Phí giờ cao điểm</span><span class="win">Lời hơn</span></div>
+            <div class="rows" data-rows></div>
+            <div class="net"><span>LP còn lại</span><strong class="num" data-net>0 đ</strong></div>
+          </article>
+        </div>
+        <div class="card why" aria-live="polite"><span class="label">Vì sao ra như vậy</span><p id="whyMain">Kéo xuống tới đây là mô phỏng tự chạy.</p><ul id="whyList"></ul></div>
+        <div class="card run-chart">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 style="font-size:21px">Một đường giá mẫu và tiền LP cộng dồn</h3><span class="note" id="runMeta"></span></div>
+          <svg id="runSvg" viewBox="0 0 640 300" role="img" aria-label="Giá mẫu, tiền LP cộng dồn của hai quầy và phí đang đặt theo thời gian"></svg>
+          <div class="key"><span><i style="background:var(--soft)"></i>Giá mẫu</span><span><i style="background:var(--sky)"></i>LP, phí cố định</span><span><i style="background:var(--amber)"></i>LP, phí giờ cao điểm</span><span><i style="background:var(--amber);opacity:.4;height:8px"></i>Phí đang đặt</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card outside rv">
+      <span class="label">Ngoài mô hình</span>
+      <h3 style="margin-top:6px">Những “nếu” không mô phỏng được, trả lời thẳng</h3>
+      <dl id="outsideList"></dl>
+    </div>
+  </div>
+</section>
+
+<div class="lane" aria-hidden="true"></div>
+
+<!-- ======================= 6. NGOÀI ĐỜI ======================= -->
+<section class="sec" id="ngoai-doi" aria-labelledby="t6">
+  <div class="wrap">
+    <div class="plate"><b>6</b><span>Ngoài đời</span></div>
+    <div class="sec-head">
+      <h2 id="t6" class="rv-h">Các sàn lớn đã bắt đầu làm</h2>
+      <p class="lede rv">Phí động đã chạy thật trên nhiều sàn. Phần đề tài thêm vào là đo xem nó có lợi cho LP đến đâu, và chỉ ra vì sao cần mức sàn.</p>
+    </div>
+    <div class="point rv"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><p>Làm được bằng công nghệ hiện có: một hợp đồng thông minh, không cần nguồn giá ngoài.</p></div>
+    <div class="world">
+      <a class="card who rv" href="https://www.kucoin.com/news/flash/uniswap-launches-volatilepair-hook-with-eth-usdc-as-first-trading-pair" target="_blank" rel="noopener">
+        <span class="label"><span>Uniswap · Ethereum</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+        <h3>VolatilePair hook</h3><p>Phí cặp ETH/USDC tính lại mỗi giao dịch theo biến động gần đây. Tháng 10/2026, theo bản tin KuCoin.</p></a>
+      <a class="card who rv" href="https://blog.uniswap.org/stablepair-hook-a-fee-that-moves-with-the-market" target="_blank" rel="noopener">
+        <span class="label"><span>Uniswap · Ethereum</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+        <h3>StablePair hook</h3><p>Phí cặp stablecoin tự đổi theo độ lệch giá. Công bố ngày 10/9/2026.</p></a>
+      <a class="card who rv" href="https://docs.meteora.ag/dlmm/dynamic-fees" target="_blank" rel="noopener">
+        <span class="label"><span>Meteora · Solana</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+        <h3>Phí động DLMM</h3><p>Phí bằng phí cơ bản cộng một phần tăng theo “bộ đếm biến động”. Đang chạy.</p></a>
+      <a class="card who rv" href="https://joecontent.substack.com/p/surge-pricing-improving-swaps-and" target="_blank" rel="noopener">
+        <span class="label"><span>Trader Joe · Avalanche, Arbitrum</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+        <h3>Surge pricing</h3><p>Phí tăng khi thị trường biến động, đúng tinh thần giờ cao điểm. Đang chạy.</p></a>
+    </div>
+    <div class="stats">
+      <div class="card stat rv"><span class="label">Hợp đồng Solidity</span><strong class="num">218.000 gas</strong><p>Khoảng chừng ấy mỗi lần giao dịch, có test tự động. Trên Arbitrum hay Base thì rẻ hơn nhiều.</p></div>
+      <div class="card stat rv"><span class="label">Muốn đẩy phí lên 1,16%</span><strong class="num l">0,82% vốn/ngày</strong><p>Kẻ xấu phải bỏ ra từng ấy mỗi ngày (E5). Phần lớn chảy vào túi LP, nên thao túng là lỗ. Thử ở bước 5.</p></div>
+      <div class="card stat rv"><span class="label">Phản ứng khi bão tới</span><strong class="num">2,3 giờ</strong><p>Để phí lên được 90% mức cần. Nhanh hơn thì phí rung và dễ bị đẩy hơn. Thử nút tốc độ đo ở bước 5.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="lane" aria-hidden="true"></div>
+
+<!-- ======================= 7. HỎI ĐÁP ======================= -->
+<section class="sec" id="hoi-dap" aria-labelledby="t7">
+  <div class="wrap">
+    <div class="plate"><b>7</b><span>Hỏi đáp</span></div>
+    <div class="sec-head">
+      <h2 id="t7" class="rv-h">Những câu hay bị hỏi</h2>
+      <p class="lede rv">Mỗi câu một ý chính, kèm con số nếu có.</p>
+    </div>
+    <div class="faq" id="faq"></div>
+  </div>
+</section>
+
+<footer class="wrap">
+  <div>
+    <h3>Phí giờ cao điểm</h3>
+    <p>Bài tập lớn môn Tiền số và công nghệ blockchain. Thực hiện: Trần Hoàng. Giá ETH là số thật. Tiền lời lỗ của quầy là mô phỏng. Mức nhạy phí của khách thường là giả định. Hợp đồng chưa được kiểm toán.</p>
+  </div>
+  <ul>
+    <li><a href="https://claude.ai/artifact/FjRwJHTsELkyhSgHM6cXqp" target="_blank" rel="noopener">Báo cáo, bản dễ đọc</a></li>
+    <li><a href="https://claude.ai/artifact/5nGAqF7Ui6ntzWqyZH4TY3" target="_blank" rel="noopener">Phụ lục kỹ thuật: toán và 7 thí nghiệm</a></li>
+    <li><a href="https://arxiv.org/abs/2208.06046" target="_blank" rel="noopener">Milionis và cộng sự (2022), loss-versus-rebalancing</a></li>
+    <li><a href="https://arxiv.org/abs/2305.14604" target="_blank" rel="noopener">Milionis, Moallemi, Roughgarden (2023), arbitrage khi có phí</a></li>
+    <li><a href="https://data.binance.vision" target="_blank" rel="noopener">Dữ liệu giá: data.binance.vision</a></li>
+  </ul>
+</footer>
+</main>
+
+<script id="reportData" type="application/json">{"e1":[{"sigma":0.01,"sim":1.2496340218429603e-05,"ci95":2.362588962113462e-08,"theory":1.25e-05},{"sigma":0.02,"sim":4.999922156437206e-05,"ci95":8.956464169491736e-08,"theory":5e-05},{"sigma":0.04,"sim":0.00020015793632346797,"ci95":3.525977011101479e-07,"theory":0.0002},{"sigma":0.06,"sim":0.0004508857841712391,"ci95":8.681914713137631e-07,"theory":0.00045},{"sigma":0.08,"sim":0.000800150832248517,"ci95":1.6014326309618184e-06,"theory":0.0008},{"sigma":0.1,"sim":0.0012520350127647325,"ci95":2.4015058343985764e-06,"theory":0.0012500000000000002}],"e3":[{"policy":"Cố định 0,05%","excess_total_bps":-4.306347245780749,"ci95_bps":0.028596555571445546,"arb_bps":8.538755870232334,"fee_noise_bps":4.232408624451585,"fee_mean_crash_pct":0.05000000000000001},{"policy":"Cố định 0,3%","excess_total_bps":8.442455408690236,"ci95_bps":0.023316141823147687,"arb_bps":2.5939278264519836,"fee_noise_bps":11.036383235142223,"fee_mean_crash_pct":0.30000000000000004},{"policy":"Cố định 1%","excess_total_bps":2.686667985810972,"ci95_bps":0.019934451546574552,"arb_bps":0.880731348914362,"fee_noise_bps":3.567399334725336,"fee_mean_crash_pct":0.9999999999999999},{"policy":"Bậc thang (oracle CEX)","excess_total_bps":4.855790033553546,"ci95_bps":0.09154987940407212,"arb_bps":1.7182033071584935,"fee_noise_bps":6.5739933407120414,"fee_mean_crash_pct":0.9967916666666665},{"policy":"VolFee v1 (không sàn)","excess_total_bps":8.269116040348198,"ci95_bps":0.028328114692402873,"arb_bps":1.389485182856264,"fee_noise_bps":9.658601223204464,"fee_mean_crash_pct":0.7836827664603424},{"policy":"VolFee v2 (η*=8, sàn 0,3%)","excess_total_bps":8.87597930309911,"ci95_bps":0.02103504365773141,"arb_bps":1.8712388176186912,"fee_noise_bps":10.7472181207178,"fee_mean_crash_pct":0.4823157480127189},{"policy":"Tối ưu tĩnh (biết σ thật)","excess_total_bps":8.882993943552773,"ci95_bps":0.02221108253297537,"arb_bps":1.78868550399149,"fee_noise_bps":10.67167944754426,"fee_mean_crash_pct":0.4868800692898183}],"e4_policies":[{"policy":"Cố định 0,05%","sigma":0.01,"excess":8.314211811818534e-05,"arb":1.5060543708877658e-06,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.02,"excess":7.383679354551961e-05,"arb":1.0811378943553498e-05,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.03,"excess":5.189697627234704e-05,"arb":3.275119621672608e-05,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.05,"excess":-4.292766417549715e-05,"arb":0.00012757583666457025,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.07,"excess":-0.0002154393009720005,"arb":0.00030008747346107356,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.1,"excess":-0.000637316041322767,"arb":0.0007219642138118402,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.15,"excess":-0.001819848193166584,"arb":0.0019044963656556571,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.2,"excess":-0.0035887223203074454,"arb":0.0036733704927965185,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,05%","sigma":0.3,"excess":-0.009042988545621444,"arb":0.009127636718110517,"fee_noise":8.464817248907312e-05},{"policy":"Cố định 0,3%","sigma":0.01,"excess":0.00022044520073048084,"arb":2.8246397234451007e-07,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.02,"excess":0.0002185513330781983,"arb":2.1763316246270405e-06,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.03,"excess":0.0002135076017212556,"arb":7.220062981569725e-06,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.05,"excess":0.00018867523707511935,"arb":3.205242762770602e-05,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.07,"excess":0.00013684973196021578,"arb":8.387793274260957e-05,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.1,"excess":-1.1074446253876765e-05,"arb":0.0002318021109567021,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.15,"excess":-0.0005007775688536379,"arb":0.0007215052335564632,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.2,"excess":-0.0013454000085481063,"arb":0.0015661276732509316,"fee_noise":0.00022072766470282532},{"policy":"Cố định 0,3%","sigma":0.3,"excess":-0.0043738470076851756,"arb":0.004594574672388,"fee_noise":0.00022072766470282532},{"policy":"Cố định 1%","sigma":0.01,"excess":7.128842256090377e-05,"arb":5.956413360283759e-08,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.02,"excess":7.069514490070606e-05,"arb":6.528417938005324e-07,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.03,"excess":6.897782451692881e-05,"arb":2.3701621775777782e-06,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.05,"excess":6.0842558367539066e-05,"arb":1.0505428326967538e-05,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.07,"excess":4.419316623978237e-05,"arb":2.7154820454724218e-05,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.1,"excess":-7.458911354768459e-06,"arb":7.880689804927506e-05,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.15,"excess":-0.0001937965743470432,"arb":0.0002651445610415498,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.2,"excess":-0.0005313827125177814,"arb":0.0006027306992122879,"fee_noise":7.134798669450662e-05},{"policy":"Cố định 1%","sigma":0.3,"excess":-0.0018671535475811398,"arb":0.001938501534275646,"fee_noise":7.134798669450662e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.01,"excess":8.314211811818534e-05,"arb":1.5060543708877658e-06,"fee_noise":8.464817248907312e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.02,"excess":7.385124685691986e-05,"arb":1.0811100579258853e-05,"fee_noise":8.466234743617871e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.03,"excess":0.0001268674069972493,"arb":2.20310757391473e-05,"fee_noise":0.00014889848273639657},{"policy":"Bậc thang (oracle CEX)","sigma":0.05,"excess":0.00012122539726739648,"arb":3.005766298071933e-05,"fee_noise":0.0001512830602481158},{"policy":"Bậc thang (oracle CEX)","sigma":0.07,"excess":4.431640355941512e-05,"arb":2.767474563762748e-05,"fee_noise":7.199114919704261e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.1,"excess":-7.458911354768459e-06,"arb":7.880689804927506e-05,"fee_noise":7.134798669450662e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.15,"excess":-0.0001937965743470432,"arb":0.0002651445610415498,"fee_noise":7.134798669450662e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.2,"excess":-0.0005313827125177814,"arb":0.0006027306992122879,"fee_noise":7.134798669450662e-05},{"policy":"Bậc thang (oracle CEX)","sigma":0.3,"excess":-0.0018671535475811398,"arb":0.001938501534275646,"fee_noise":7.134798669450662e-05},{"policy":"VolFee v1 η=16, không sàn","sigma":0.01,"excess":0.0001233701045435693,"arb":9.837884830986919e-07,"fee_noise":0.000124353893026668},{"policy":"VolFee v1 η=16, không sàn","sigma":0.02,"excess":0.0001837522073693689,"arb":3.935284725672452e-06,"fee_noise":0.0001876874920950414},{"policy":"VolFee v1 η=16, không sàn","sigma":0.03,"excess":0.0002044111282149578,"arb":8.845695654686663e-06,"fee_noise":0.00021325682386964448},{"policy":"VolFee v1 η=16, không sàn","sigma":0.05,"excess":0.00018083797987185357,"arb":2.4690493667403007e-05,"fee_noise":0.00020552847353925654},{"policy":"VolFee v1 η=16, không sàn","sigma":0.07,"excess":0.00012157072830806988,"arb":4.794464989942433e-05,"fee_noise":0.00016951537820749426},{"policy":"VolFee v1 η=16, không sàn","sigma":0.1,"excess":1.3585243055261293e-05,"arb":9.739914284283615e-05,"fee_noise":0.00011098438589809738},{"policy":"VolFee v1 η=16, không sàn","sigma":0.15,"excess":-0.00017764725860705535,"arb":0.00022299793913149363,"fee_noise":4.5350680524438245e-05},{"policy":"VolFee v1 η=16, không sàn","sigma":0.2,"excess":-0.0003759113133590973,"arb":0.00039461253741563605,"fee_noise":1.8701224056538777e-05},{"policy":"VolFee v1 η=16, không sàn","sigma":0.3,"excess":-0.0010651698382924076,"arb":0.0010705598377726611,"fee_noise":5.389999480253414e-06},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.01,"excess":0.00022044520073048084,"arb":2.8246397234451007e-07,"fee_noise":0.00022072766470282532},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.02,"excess":0.0002185513330781983,"arb":2.1763316246270405e-06,"fee_noise":0.00022072766470282532},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.03,"excess":0.0002135076017212556,"arb":7.220062981569725e-06,"fee_noise":0.00022072766470282532},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.05,"excess":0.00018873064568311143,"arb":3.194341452773872e-05,"fee_noise":0.0002206740602108501},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.07,"excess":0.00014247349090324595,"arb":7.398462426034198e-05,"fee_noise":0.00021645811516358797},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.1,"excess":3.6344092779154046e-05,"arb":0.00015242877824058574,"fee_noise":0.00018877287101973976},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.15,"excess":-0.000222619180512094,"arb":0.00034660968898388356,"fee_noise":0.00012399050847178953},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.2,"excess":-0.0005374069246187272,"arb":0.0006122783110229897,"fee_noise":7.487138640426229e-05},{"policy":"VolFee v2 η*=8, sàn 0,3%","sigma":0.3,"excess":-0.001365359297915785,"arb":0.0013883597804382423,"fee_noise":2.3000482522457317e-05},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.01,"excess":0.00021851078722153193,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.02,"excess":0.00021682513595619115,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.03,"excess":0.00021237211808991077,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.05,"excess":0.0001902837902828926,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.07,"excess":0.00014400209664869117,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.1,"excess":3.9110581235549894e-05,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.15,"excess":-0.000134799153991948,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.2,"excess":-0.00031050796124607385,"arb":null,"fee_noise":null},{"policy":"Tối ưu tĩnh (biết σ thật)","sigma":0.3,"excess":-0.0010576656259102802,"arb":null,"fee_noise":null}],"e5_attack":[{"delta_pct":0.0,"sigma_hat_pct":1.5737326222187566,"fee_pct":0.30000000000000004,"attacker_cost_bps_day":0.0,"lp_excess_change_bps_day":0.0},{"delta_pct":0.1,"sigma_hat_pct":2.788344674859865,"fee_pct":0.30000000000000004,"attacker_cost_bps_day":2.2620474516816285,"lp_excess_change_bps_day":2.131234759421392},{"delta_pct":0.25,"sigma_hat_pct":5.4306958361344035,"fee_pct":0.362046389075627,"attacker_cost_bps_day":6.878129713225773,"lp_excess_change_bps_day":6.278539796482508},{"delta_pct":0.5,"sigma_hat_pct":9.26429906620863,"fee_pct":0.617619937747242,"attacker_cost_bps_day":22.326501312253544,"lp_excess_change_bps_day":20.947657939587323},{"delta_pct":1.0,"sigma_hat_pct":17.39570752277476,"fee_pct":1.1597138348516507,"attacker_cost_bps_day":81.76885897580266,"lp_excess_change_bps_day":79.05676643555435}],"e5_lag":[{"half_life_h":0.25,"fee_before_pct":0.30002151576629044,"fee_after_pct":0.48347887202649803,"lag_to_90pct_h":0.5833333333333339,"fee_noise_sd_pct":0.016971589147209223},{"half_life_h":1.0,"fee_before_pct":0.3,"fee_after_pct":0.48878351636970524,"lag_to_90pct_h":2.3333333333333357,"fee_noise_sd_pct":0.007184169815634064},{"half_life_h":4.0,"fee_before_pct":0.3,"fee_after_pct":0.48578684474766376,"lag_to_90pct_h":10.583333333333336,"fee_noise_sd_pct":0.004567709542535734}],"e6":[{"month":"T5/2021 (sập 19/5)","policy":"Cố định 0,05%","ann_vol_pct":212.60513375588312,"excess_bps":-310.29820905021523,"arb_bps":336.5385546873486,"fee_noise_bps":26.24034563713346},{"month":"T5/2021 (sập 19/5)","policy":"Cố định 0,3%","ann_vol_pct":212.60513375588312,"excess_bps":-95.28313130883313,"arb_bps":163.70717453553885,"fee_noise_bps":68.42404322670572},{"month":"T5/2021 (sập 19/5)","policy":"Cố định 1%","ann_vol_pct":212.60513375588312,"excess_bps":-57.70165682825671,"arb_bps":79.81903723128882,"fee_noise_bps":22.117380403032122},{"month":"T5/2021 (sập 19/5)","policy":"Bậc thang (oracle CEX)","ann_vol_pct":212.60513375588312,"excess_bps":-51.53082316665546,"arb_bps":81.53007431806529,"fee_noise_bps":29.999251151409826},{"month":"T5/2021 (sập 19/5)","policy":"VolFee v1 (không sàn)","ann_vol_pct":212.60513375588312,"excess_bps":-18.04788992332885,"arb_bps":62.233179592239296,"fee_noise_bps":44.185289668910464},{"month":"T5/2021 (sập 19/5)","policy":"VolFee v2 (η*=8)","ann_vol_pct":212.60513375588312,"excess_bps":-19.41851489165931,"arb_bps":78.49755643371613,"fee_noise_bps":59.079041542056814},{"month":"T5/2021 (sập 19/5)","policy":"VolFee v2 (η=16)","ann_vol_pct":212.60513375588312,"excess_bps":-17.860264526448564,"arb_bps":62.201595578244415,"fee_noise_bps":44.34133105179585},{"month":"T5/2021 (sập 19/5)","policy":"Tối ưu tĩnh (biết σ 60 phút)","ann_vol_pct":212.60513375588312,"excess_bps":-36.3307342636475,"arb_bps":51.21939219318886,"fee_noise_bps":14.888657929541353},{"month":"T5/2022 (LUNA)","policy":"Cố định 0,05%","ann_vol_pct":104.34243844412848,"excess_bps":-35.4471058796749,"arb_bps":61.687451516808345,"fee_noise_bps":26.24034563713346},{"month":"T5/2022 (LUNA)","policy":"Cố định 0,3%","ann_vol_pct":104.34243844412848,"excess_bps":46.67173780262758,"arb_bps":21.752305424078155,"fee_noise_bps":68.42404322670572},{"month":"T5/2022 (LUNA)","policy":"Cố định 1%","ann_vol_pct":104.34243844412848,"excess_bps":13.337710249860947,"arb_bps":8.779670153171175,"fee_noise_bps":22.117380403032122},{"month":"T5/2022 (LUNA)","policy":"Bậc thang (oracle CEX)","ann_vol_pct":104.34243844412848,"excess_bps":28.45764973293127,"arb_bps":13.001721254280012,"fee_noise_bps":41.45937098721128},{"month":"T5/2022 (LUNA)","policy":"VolFee v1 (không sàn)","ann_vol_pct":104.34243844412848,"excess_bps":48.52851050545403,"arb_bps":10.367855128561596,"fee_noise_bps":58.896365634015616},{"month":"T5/2022 (LUNA)","policy":"VolFee v2 (η*=8)","ann_vol_pct":104.34243844412848,"excess_bps":52.982264277082415,"arb_bps":13.667354668546146,"fee_noise_bps":66.64961894562855},{"month":"T5/2022 (LUNA)","policy":"VolFee v2 (η=16)","ann_vol_pct":104.34243844412848,"excess_bps":51.67158319886302,"arb_bps":10.089930233811254,"fee_noise_bps":61.76151343267428},{"month":"T5/2022 (LUNA)","policy":"Tối ưu tĩnh (biết σ 60 phút)","ann_vol_pct":104.34243844412848,"excess_bps":42.1250267787671,"arb_bps":7.0188967569403,"fee_noise_bps":49.1439235357074},{"month":"T11/2022 (FTX)","policy":"Cố định 0,05%","ann_vol_pct":99.38171346159444,"excess_bps":-31.49965216944544,"arb_bps":56.893516081677085,"fee_noise_bps":25.393863912231648},{"month":"T11/2022 (FTX)","policy":"Cố định 0,3%","ann_vol_pct":99.38171346159444,"excess_bps":44.62313310187844,"arb_bps":21.593633477805426,"fee_noise_bps":66.21676657968386},{"month":"T11/2022 (FTX)","policy":"Cố định 1%","ann_vol_pct":99.38171346159444,"excess_bps":12.299422456107141,"arb_bps":9.10447807998772,"fee_noise_bps":21.40390053609486},{"month":"T11/2022 (FTX)","policy":"Bậc thang (oracle CEX)","ann_vol_pct":99.38171346159444,"excess_bps":21.652303234695978,"arb_bps":13.661374716894937,"fee_noise_bps":35.313677951590925},{"month":"T11/2022 (FTX)","policy":"VolFee v1 (không sàn)","ann_vol_pct":99.38171346159444,"excess_bps":44.653928785614156,"arb_bps":10.203435281830535,"fee_noise_bps":54.857364067444706},{"month":"T11/2022 (FTX)","policy":"VolFee v2 (η*=8)","ann_vol_pct":99.38171346159444,"excess_bps":51.246884247199795,"arb_bps":12.996034537208498,"fee_noise_bps":64.24291878440829},{"month":"T11/2022 (FTX)","policy":"VolFee v2 (η=16)","ann_vol_pct":99.38171346159444,"excess_bps":49.97532181810597,"arb_bps":9.859400365668705,"fee_noise_bps":59.83472218377468},{"month":"T11/2022 (FTX)","policy":"Tối ưu tĩnh (biết σ 60 phút)","ann_vol_pct":99.38171346159444,"excess_bps":44.74000327408202,"arb_bps":7.123354979649498,"fee_noise_bps":51.86335825373151},{"month":"T7/2023 (yên)","policy":"Cố định 0,05%","ann_vol_pct":30.86150256622082,"excess_bps":23.645797256134436,"arb_bps":2.5945483809990204,"fee_noise_bps":26.24034563713346},{"month":"T7/2023 (yên)","policy":"Cố định 0,3%","ann_vol_pct":30.86150256622082,"excess_bps":67.68460221567688,"arb_bps":0.7394410110288466,"fee_noise_bps":68.42404322670572},{"month":"T7/2023 (yên)","policy":"Cố định 1%","ann_vol_pct":30.86150256622082,"excess_bps":21.756220448047387,"arb_bps":0.36115995498473324,"fee_noise_bps":22.117380403032122},{"month":"T7/2023 (yên)","policy":"Bậc thang (oracle CEX)","ann_vol_pct":30.86150256622082,"excess_bps":25.557398070782806,"arb_bps":1.946353248610259,"fee_noise_bps":27.50375131939306},{"month":"T7/2023 (yên)","policy":"VolFee v1 (không sàn)","ann_vol_pct":30.86150256622082,"excess_bps":43.17066538981087,"arb_bps":1.0165960835200802,"fee_noise_bps":44.18726147333095},{"month":"T7/2023 (yên)","policy":"VolFee v2 (η*=8)","ann_vol_pct":30.86150256622082,"excess_bps":67.68929214488892,"arb_bps":0.7322630359334933,"fee_noise_bps":68.42155518082242},{"month":"T7/2023 (yên)","policy":"VolFee v2 (η=16)","ann_vol_pct":30.86150256622082,"excess_bps":67.48268012234524,"arb_bps":0.6818034188400951,"fee_noise_bps":68.16448354118533},{"month":"T7/2023 (yên)","policy":"Tối ưu tĩnh (biết σ 60 phút)","ann_vol_pct":30.86150256622082,"excess_bps":66.26179659848445,"arb_bps":0.6562677438016206,"fee_noise_bps":66.91806434228609}],"best_static":[[0.01,0.003419951893353393],[0.02,0.003419951893353393],[0.03,0.003419951893353393],[0.05,0.003419951893353393],[0.07,0.003419951893353393],[0.1,0.004868800692898182],[0.15,0.02],[0.2,0.02],[0.3,0.02]],"eta_star":8.0}</script>
+<script id="dayData" type="text/plain">338089,-1492,-830,1306,-1387,535,3357,2303,-52,172,393,-103,243,1487,-1215,-960,40,-427,319,-1269,-152,144,843,71,375,63,-188,301,269,-219,-1086,354,-118,-1810,-367,-592,579,-587,98,407,-94,903,342,-44,330,-1622,73,-381,-501,-829,-387,344,594,-715,-289,-445,-733,1021,-612,-436,-896,480,-1290,-174,534,-152,-577,-110,67,-540,-1132,886,-1456,51,-1677,1193,-315,-2698,-316,-142,-1298,-1684,1300,1225,-1310,1534,-661,1091,-691,-1237,1474,-1895,-74,-555,318,-1708,-878,-800,-20,2288,-283,-694,-328,309,-1000,-377,-1195,-1000,-1558,1151,-1129,-511,2462,837,-1128,1290,1291,-996,-1584,-301,1381,1925,247,1047,-594,-516,-622,-3183,1262,-448,-641,887,71,-590,-1050,890,286,-1438,-1445,-534,1424,970,86,827,56,-1684,-189,-581,986,-380,-408,1960,-1423,-958,-510,63,1993,71,641,-533,875,-554,-175,-524,1533,-1286,489,671,-1088,-693,-215,-907,-521,-492,-1535,-397,842,-769,-733,-1747,-344,-1947,-622,-2441,1651,1630,-415,1042,768,1786,172,1239,-1175,-1167,-1435,-757,389,-1144,-193,2018,2418,841,-688,-160,-180,544,1079,1021,-455,551,-1627,602,-1201,336,28,-1278,-548,215,62,2079,-1302,-1269,-16,127,-833,441,888,-1894,1029,-163,151,-232,1059,586,-670,-1331,-669,-440,876,-253,-795,3040,-41,463,-1641,-1040,-933,473,-802,-502,884,-208,-613,-1008,-1127,-466,-1831,-408,-433,-1322,-147,-341,337,-1175,-1228,-437,-1919,-422,204,-2063,4712,2086,-2722,-913,980,-674,-1017,137,-1012,-651,-576,-3956,-735,-1874,5372,1840,-3632,2731,-429,-1889,1430,-2668,-1552,-1971,-878,1139,1855,1929,1274,598,1390,2154,-2871,1953,2069,466,1218,-1032,-252,-10,-339,-142,2791,549,-1100,-1430,-566,857,-982,173,2472,-849,31,210,2427,572,-1014,-101,-126,702,-1563,-1399,-823,197,-758,-746,405,-3103,442,35,511,-2362,-490,-565,1687,996,-189,-2051,-447,-233,2381,-165,-1211,-787,2047,1337,347,-568,-1400,-1133,2061,871,252,1292,-129,19,-1097,1105,809,1558,-1174,-46,154,875,534,-317,-1308,633,620,389,-303,-767,-661,171,1517,897,-37,463,433,-514,-1485,-881,-1566,-682,510,231,-1176,-266,-253,544,1279,-123,129,-567,-1538,-907,652,978,-1131,588,725,-175,-636,-1482,-842,505,810,-1498,525,1160,733,1261,-573,115,-2078,-1263,460,-988,-430,110,-1101,-741,-1204,-641,-803,208,3982,1022,1384,-163,641,-1893,-135,-441,1213,-1017,447,120,886,1392,670,-934,-415,-774,-603,653,1277,884,-255,-55,-18,1665,1028,619,703,1263,-1149,-1044,-699,217,-902,446,701,1004,-391,-789,262,876,-95,-644,-447,-674,-640,1667,-1078,-50,-1165,227,226,-742,-864,527,-1047,-347,-5,947,-1534,393,-674,307,-1223,504,1293,-837,-1177,366,-182,799,1396,582,-49,1045,484,-554,-807,-1190,340,600,1062,861,342,426,-993,423,-128,-1261,296,555,2743,-244,-427,-142,621,-229,-24,-437,-304,-29,84,-281,-278,66,1039,1122,-89,795,-1037,-189,1073,-273,-663,171,-751,427,-776,-468,-157,156,-414,-1016,947,-292,-497,368,-724,12,586,-1131,-634,369,1168,-222,-1077,-364,493,483,607,-455,-116,-1154,2252,-495,173,-815,-1457,590,312,15,-1449,-188,1172,-606,730,309,-379,1123,-130,859,608,-178,725,-992,-974,-727,444,-313,-608,-529,-407,-675,-27,-80,-1688,117,55,-938,758,112,396,599,595,-427,69,-221,-1273,638,938,-337,-758,-723,-1012,-682,-932,-616,-438,896,-1122,-77,-1040,-326,-680,2383,722,-2292,-29,2008,-824,-1852,-1013,-1791,103,950,74,529,-1442,675,1358,1477,-346,-136,3,-2147,-409,587,-869,266,-798,-520,-1090,165,1715,-1648,-789,-220,-202,-1566,-1474,147,-2529,-1695,3445,-3166,1026,-2133,-637,-95,-3023,-3148,2765,-2325,-5292,-9999,-1560,11193,4366,785,1950,2290,478,631,-670,-1487,1200,666,-925,-3744,1949,-755,-2654,48,2742,754,3331,-90,2126,561,480,-2073,1220,-705,-84,108,1260,1970,698,-197,312,-739,-252,-972,-1587,-1158,-682,686,1145,-2424,841,-2249,787,-598,444,-1088,-2114,187,-684,-2264,-413,-66,883,856,-3736,-47,-2970,-2375,337,2540,-331,967,-2009,-1531,719,-3355,-4201,-1049,-5075,11685,-1064,-3341,-9449,-5236,-10072,-4301,-4669,-14944,-590,10522,4522,7526,7220,6111,-9851,-2930,-1533,-4781,4649,-6827,1592,-4846,-11989,-7486,5591,16891,-9302,4841,2224,2669,5444,4997,7492,8155,880,-22488,14486,-5090,4300,3036,7310,1295,-2726,-7564,3399,2569,8767,4016,-1090,-7630,12,3848,1152,3494,-161,4592,-2283,1915,-1464,-6089,-13492,8490,-6351,1349,2381,930,4041,4360,2510,-2443,-2087,-2494,1354,817,-3968,-4501,946,-3969,-3621,-4784,8499,631,2528,2470,-2251,-2603,935,-1315,3866,-1391,3913,-2750,1688,1235,1519,755,3410,122,716,-2683,-509,743,-87,-1015,-81,846,-480,-1157,-1026,-3271,-810,-182,2596,-507,-1789,-1606,-3840,1459,307,6401,2011,-3613,3846,701,1839,-630,-309,-422,956,552,1751,4627,183,5024,-3747,-1346,-675,-2474,1407,-939,1490,4560,-550,2523,3479,-4229,861,2177,2189,564,-1411,1736,2692,3333,-740,-3781,1156,-1389,-3333,-1428,327,-444,-3304,3404,-1640,1398,2348,554,1300,1528,-2167,2297,-552,-8,-1023,1795,2788,-415,1545,-1580,828,622,-339,1790,980,-1545,-1322,111,-1436,1199,1863,1683,675,-2398,-2572,387,-3989,2318,2749,1289,-3947,-595,1382,-1504,-1503,-1494,-2332,-1145,366,3256,-526,-90,1649,-879,-110,-717,2226,1664,-2142,-1183,993,-855,1574,171,3624,118,356,1656,2799,-2287,2284,787,1072,889,882,2831,1735,-1276,-1071,1575,935,1393,857,139,1230,-7249,2519,-3380,-304,-1607,240,1702,2395,1714,2836,1275,-106,-1736,-2487,755,-1248,369,74,-1317,970,2455,125,853,-898,1684,1446,702,-38,-2549,-727,173,-1466,2025,-532,-1298,544,661,1249,-760,-2905,-535,-1376,-1050,-855,-539,738,2274,-2072,-982,-1055,-1808,243,-2186,-491,2398,-2071,-1897,2032,1101,-555,987,-881,1159,1637,562,305,-1228,-222,-2133,-120,1608,-2741,-1325,-2343,-4658,1372,476,-1885,-2516,243,408,2804,-2967,59,-3405,-42,-2287,2982,-315,-2292,3963,802,1938,1085,287,-3020,1614,1288,-470,1215,13,-1673,521,-2408,1444,630,-2508,-2343,-1096,237,883,-1189,-2550,-1789,1681,-1513,2561,486,222,1742,105,-871,1005,130,-613,-223,249,-2,-1342,-1257,2381,-415,589,411,535,-2035,-1525,2061,506,151,-290,951,1333,658,-1821,-498,-1779,-990,1181,-1520,-909,1631,1570,2304,1126,-1010,-2013,1017,-1092,-1187,-2350,435,1752,-787,-1495,-856,318,1108,349,642,786,-233,2568,-799,-847,1421,25,11,-993,-78,-1525,-2050,-1258,2945,-2608,2283,-1227,2442,-366,2426,796,1804,2931,1050,-514,-2351,-220,-384,1720,-1314,-470,1465,-1819,558,264,-198,-597,-662,1694,-1203,791,-2130,881,1003,-361,-99,-1983,-118,197,781,-1209,395,-400,-1213,342,-203,-1378,-1096,-100,641,173,-166,-504,-1316,1562,-1891,541,427,-460,22,750,-319,-4729,-520,1600,63,-571,-1522,-640,2007,1355,-5,1238,180,-1857,615,-1355,-1508,-501,-1073,-975,-707,-1103,-894,-2647,-1014,-626,1846,1712,771,-170,2142,1570,-1406,-2200,380,-1359,727,-329,1257,1384,-90,1382,1558,-781,660,1605,-192,-573,787,1592,-1548,1038,1626,-1185,-665,-288,1573,1459,-775,-954,1393,-129,-344,1791,77,-570,-605,997,-207,-1475,-1211,170,1604,6971,47,-218,-610,108,399,2114,-847,458,1007,-746,907,-2036,442,663,-2104,242,373,-486,-240,-1335,940,-718,106,457,873,255,1877,255,-211,-1623,813,2496,-1500,-1331,1018,1055,88,530,594,-1209,1490,-6,738,936,-1143,-287,-615,-454,-323,-1725,388,240,-1241,323,1277,-1497,-322,-1360,-611,-605,842,-173,-2507,1408,-3,-1323,1141,-2264,313,-1676,205,-721,977,-485,1583,1101,-1169,-2246,1536,837,-8,-567,-1216,-996,-26,1613,-2243,1198,-1320,1142,803,598,-527,-893,-1821,-159,156,106,-2888,-2037,798,-2246,285,978,-1792,-1448,-2034,1318,-1676,2645,753,-1938,-1346,-1278,5198</script>
+<script src="sim.js"></script>
+<script>
+(function () {
+"use strict";
+document.documentElement.lang = "vi";
+var D = JSON.parse(document.getElementById("reportData").textContent);
+var RM = matchMedia("(prefers-reduced-motion: reduce)");
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+var nf = function (d) { return new Intl.NumberFormat("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+var F0 = nf(0), F1 = nf(1), F2 = nf(2), F3 = nf(3);
+function minus(s) { return String(s).replace("-", "−"); }
+function dong(x) { var v = Math.round(x / 1000) * 1000; return minus(F0.format(v === 0 ? 0 : v)) + " đ"; }
+function signed(x) { return (Math.round(x / 1000) > 0 ? "+" : "") + dong(x); }
+function trieu(bps) { return minus(F1.format(bps / 10)); }
+var SQ = Math.sqrt(12 / 86400 / 2);
+function volfeeOf(s) { return Math.min(0.02, Math.max(0.003, D.eta_star * s * SQ)); }
+function mood(s) { return s <= 0.025 ? ["Ngày yên", "calm"] : s <= 0.06 ? ["Sóng gió", "mid"] : s <= 0.12 ? ["Ngày bão", "storm"] : ["Đang sập", "storm"]; }
+function setTag(n, s) { var m = mood(s); n.textContent = m[0]; n.dataset.k = m[1]; }
+function trackFill(inp) { inp.style.setProperty("--p", ((inp.value - inp.min) / (inp.max - inp.min) * 100) + "%"); }
+var LMIN = Math.log(0.01), LMAX = Math.log(0.30);
+function sliderSigma(v) { return Math.exp(LMIN + (LMAX - LMIN) * v / 1000); }
+function sigmaSlider(s) { return Math.round((Math.log(s) - LMIN) / (LMAX - LMIN) * 1000); }
+function sigTxt(s) { return "±" + (s < 0.1 ? F1 : F0).format(s * 100) + "%"; }
+var canMorph = !!(window.CSS && CSS.supports && CSS.supports("d", 'path("M0 0")'));
+function setD(p, d) { if (canMorph && !RM.matches) p.style.d = 'path("' + d + '")'; else p.setAttribute("d", d); }
+function vt(fn) { if (document.startViewTransition && !RM.matches) document.startViewTransition(fn); else fn(); }
+
+/* ---------- bộ đếm kiểu đồng hồ cơ ---------- */
+function odo(node, text) {
+  if (node.dataset.t === text) return;
+  var old = node.dataset.t || "", same = old.length === text.length && old.replace(/\d/g, "0") === text.replace(/\d/g, "0");
+  node.dataset.t = text; node.setAttribute("aria-label", text);
+  if (!same || RM.matches) {
+    node.classList.add("odo"); node.innerHTML = "";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (/\d/.test(ch)) {
+        var d = document.createElement("span"); d.className = "d"; d.setAttribute("aria-hidden", "true");
+        var col = document.createElement("span"), s = "";
+        for (var k = 0; k <= 9; k++) s += "<i>" + k + "</i>";
+        col.innerHTML = s; d.appendChild(col); node.appendChild(d);
+        (function (c, v) { requestAnimationFrame(function () { requestAnimationFrame(function () { c.style.transform = "translateY(-" + v + "em)"; }); }); })(col, +ch);
+      } else { var c = document.createElement("span"); c.className = "c"; c.setAttribute("aria-hidden", "true"); c.textContent = ch; node.appendChild(c); }
+    }
+  } else {
+    var cols = $$(".d > span", node), j = 0;
+    for (var m = 0; m < text.length; m++) if (/\d/.test(text[m])) cols[j++].style.transform = "translateY(-" + text[m] + "em)";
+  }
+}
+
+/* ---------- menu điện thoại ---------- */
+var sheet = $("#sheet"), menuBtn = $("#menuBtn");
+function openSheet(o) {
+  if (o) { sheet.hidden = false; requestAnimationFrame(function () { sheet.dataset.open = ""; }); $("#sheetClose").focus(); }
+  else { delete sheet.dataset.open; setTimeout(function () { sheet.hidden = true; }, 300); menuBtn.focus(); }
+  menuBtn.setAttribute("aria-expanded", o); document.body.style.overflow = o ? "hidden" : "";
+}
+menuBtn.onclick = function () { openSheet(true); };
+$("#sheetClose").onclick = function () { openSheet(false); };
+$$("#sheet a").forEach(function (a) { a.addEventListener("click", function () { openSheet(false); }); });
+sheet.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") openSheet(false);
+  if (e.key === "Tab") { var f = $$("a,button", sheet), a = f[0], b = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); } }
+});
+
+/* ---------- bước đang đọc: viên thuốc trượt (transform), bước đã qua tô viền ---------- */
+var navLinks = $$(".steps-nav a"), pill = $(".steps-nav .pill");
+function movePill(a) {
+  var idx = navLinks.indexOf(a);
+  navLinks.forEach(function (x, i) { x.setAttribute("aria-current", x === a); if (idx > 0 && i < idx) x.dataset.done = ""; else delete x.dataset.done; });
+  if (!a) { pill.style.opacity = 0; return; }
+  pill.style.opacity = 1; pill.style.transform = "translateX(" + a.offsetLeft + "px) scaleX(" + a.offsetWidth + ")";
+}
+var secObs = new IntersectionObserver(function (es) {
+  es.forEach(function (e) { if (e.isIntersecting) movePill(navLinks.filter(function (a) { return a.hash === "#" + e.target.id; })[0]); });
+}, { rootMargin: "-40% 0px -55% 0px" });
+$$("main section[id]").forEach(function (s) { secObs.observe(s); });
+
+/* ---------- bộ mô phỏng chạy ngầm (Web Worker) ---------- */
+var worker = null, jobs = {}, jobId = 0;
+function runJob(o, onProg) {
+  if (!worker) {
+    worker = new Worker("sim.js");
+    worker.onmessage = function (e) { var j = jobs[e.data.id]; if (!j) return;
+      if (e.data.progress != null) j.prog(e.data.progress);
+      else { delete jobs[e.data.id]; e.data.error ? j.no(new Error(e.data.error)) : j.ok(e.data); } };
+  }
+  return new Promise(function (ok, no) {
+    o.id = ++jobId; jobs[o.id] = { ok: ok, no: no, prog: onProg || function () {} };
+    o.table = D.best_static; o.etaStar = D.eta_star; worker.postMessage(o);
+  });
+}
+var monthsP = null;
+function loadMonths() {
+  if (!monthsP) monthsP = fetch("eth-1m.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (j) { var out = {}; Object.keys(j).forEach(function (k) { out[k] = { t0: j[k].t0, closes: VF.decodeMonth(j[k]) }; }); return out; });
+  return monthsP;
+}
+
+/* =====================================================================
+   1. PHÁT LẠI NGÀY 19/5/2021 bằng giá thật. Mô phỏng chạy một lần lúc tải (vài mili giây),
+   sau đó chỉ vẽ: khung 150 phút gần nhất, dải cả ngày bên dưới, đầu đọc trượt bằng transform.
+   ===================================================================== */
+(function day() {
+  var closes = VF.decodeMonth({ d: $("#dayData").textContent.trim() });
+  var res = VF.runReal({ closes: closes, paths: 10, seed: 66, recordEvery: 5, trackP: true, policies: [
+    ["f", { type: "fixed", g: 0.003 }], ["v", { type: "volfee", eta: D.eta_star, gmin: 0.003 }]] });
+  var F = res[0], V = res[1], n = V.tsP.length, c0 = closes[0];
+  var poolF = F.tsP.map(function (p) { return p * c0; }), poolV = V.tsP.map(function (p) { return p * c0; });
+  var lastF = -F.tsExcess[n - 1] * 1e4, lastV = -V.tsExcess[n - 1] * 1e4;
+  $("#tldrResult").innerHTML = "Ngày 19/5/2021, mỗi 1 tỷ góp vốn mất <b class=\"l\">" + trieu(lastF) + " triệu</b> với phí cố định 0,3%, chỉ mất <b class=\"a\">" + trieu(lastV) + " triệu</b> với phí giờ cao điểm. <a class=\"src src-sim\" href=\"#kiem-chung\">Mô phỏng trên giá thật</a>";
+
+  var cv = $("#dayCanvas"), ctx = cv.getContext("2d"), sv = $("#dayStrip"), sx = sv.getContext("2d"), head = $("#dayHead");
+  var css = getComputedStyle(document.documentElement), C = {};
+  ["amber", "loss", "soft", "sky", "muted", "gain"].forEach(function (k) { C[k] = css.getPropertyValue("--" + k).trim(); });
+  var mono = css.getPropertyValue("--f-mono");
+  var W = 0, H = 0, SW = 0, SH = 0, dpr = 1, WIN = 150, t = RM.matches ? 800 : 40, lo = 0, hi = 0, playing = !RM.matches;
+  var vf = $("#vsFixed"), vv = $("#vsVol"), vg = $("#vsFee"), clock = $("#dayClock").firstChild;
+  function fit() {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var s = sv.getBoundingClientRect(); SW = s.width; SH = s.height; sv.width = Math.round(SW * dpr); sv.height = Math.round(SH * dpr);
+    drawStrip(); lo = hi = 0; draw();
+  }
+  function drawStrip() { // cả ngày: vẽ một lần. Cột vàng là lúc phí giờ cao điểm cao hơn mức sàn.
+    sx.setTransform(dpr, 0, 0, dpr, 0, 0); sx.clearRect(0, 0, SW, SH);
+    var mn = Math.min.apply(null, closes), mx = Math.max.apply(null, closes), i;
+    sx.fillStyle = C.amber; sx.globalAlpha = 0.3;
+    for (i = 0; i < n; i++) { var g = V.tsGamma[i]; if (g > 0.0031) { var h = (g / 0.02) * (SH - 4); sx.fillRect(i / n * SW, SH - h, SW / n + 0.6, h); } }
+    sx.globalAlpha = 1; sx.strokeStyle = C.soft; sx.lineWidth = 1.2; sx.beginPath();
+    for (i = 0; i < closes.length; i += 2) { var x = i / (closes.length - 1) * SW, y = 4 + (1 - (closes[i] - mn) / (mx - mn)) * (SH - 8); i ? sx.lineTo(x, y) : sx.moveTo(x, y); }
+    sx.stroke();
+  }
+  function draw() {
+    if (!W) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    var end = Math.max(2, Math.min(closes.length - 1, Math.floor(t))), start = Math.max(0, end - WIN), i, x, y, k;
+    var mn = Infinity, mx = -Infinity;
+    for (i = start; i <= end; i++) { k = Math.min(n - 1, i); var gg0 = V.tsGamma[k]; mn = Math.min(mn, closes[i], poolV[k] * (1 - gg0)); mx = Math.max(mx, closes[i], poolV[k] * (1 + gg0)); }
+    var tl = mn - (mx - mn) * 0.12, th = mx + (mx - mn) * 0.12;
+    if (!hi) { lo = tl; hi = th; } else { lo += (tl - lo) * 0.1; hi += (th - hi) * 0.1; }
+    var top = 16, bot = H - 22, X = function (j) { return (j - start) / WIN * (W - 70) + 8; }, Y = function (v) { return bot - (v - lo) / (hi - lo) * (bot - top); };
+    ctx.fillStyle = "rgba(238,234,224,.05)"; for (var gy = top; gy < bot; gy += 24) for (var gx = 8; gx < W; gx += 24) ctx.fillRect(gx, gy, 1, 1);
+    // vùng phí của quầy giờ cao điểm: chấm lấm tấm
+    ctx.fillStyle = "rgba(244,180,60,.36)";
+    for (i = start; i < end && i < n; i++) { x = X(i); var pv = poolV[i], gg = V.tsGamma[i], y1 = Y(pv * (1 + gg)), y2 = Y(pv * (1 - gg));
+      for (var yy = y1; yy < y2; yy += 3.2) ctx.fillRect(x + ((yy * 3) % 2), yy, 1.3, 1.3); }
+    // vùng phí cố định 0,3%: hai đường mảnh xanh
+    ctx.strokeStyle = C.sky; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    [1.003, 0.997].forEach(function (q) { ctx.beginPath(); for (var j = start; j < end && j < n; j++) { var yv = Y(poolF[j] * q); j > start ? ctx.lineTo(X(j), yv) : ctx.moveTo(X(j), yv); } ctx.stroke(); });
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // giá quầy giờ cao điểm: bậc thang vàng
+    ctx.strokeStyle = C.amber; ctx.lineWidth = 2; ctx.beginPath();
+    for (i = start; i < end && i < n; i++) { x = X(i); y = Y(poolV[i]); if (i === start) ctx.moveTo(x, y); else { ctx.lineTo(x, Y(poolV[i - 1])); ctx.lineTo(x, y); } }
+    ctx.stroke();
+    // giá thật Binance
+    ctx.strokeStyle = C.soft; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (i = start; i <= end; i++) { x = X(i); y = Y(closes[i]); i === start ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke();
+    x = X(end); y = Y(closes[end]);
+    ctx.fillStyle = C.soft; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill();
+    ctx.font = "500 12px " + mono; ctx.fillText(F0.format(closes[end]) + " $", Math.min(x + 8, W - 62), y + 4);
+    ctx.fillStyle = C.muted; ctx.fillText(F0.format(hi), W - 56, top + 10); ctx.fillText(F0.format(lo), W - 56, bot);
+    k = Math.min(n - 1, end - 1);
+    var hh = Math.floor(end / 60), mm = end % 60;
+    clock.nodeValue = (hh < 10 ? "0" : "") + Math.min(hh, 23) + ":" + (mm < 10 ? "0" : "") + (hh > 23 ? 59 : mm);
+    vf.textContent = trieu(F.tsExcess[k] * 1e4) + " tr"; vv.textContent = trieu(V.tsExcess[k] * 1e4) + " tr"; vg.textContent = F2.format(V.tsGamma[k] * 100) + "%";
+    head.style.transform = "translateX(" + (end / (closes.length - 1) * (SW - 2)) + "px)";
+  }
+  var MPS = 22, prev = 0, raf = 0, visible = true;  // 22 phút giá mỗi giây, chậm lại khi bão để kịp nhìn
+  function loop(ts) {
+    var dt = Math.min(0.1, (ts - (prev || ts)) / 1000); prev = ts;
+    t += dt * MPS * (V.tsGamma[Math.min(n - 1, Math.floor(t))] > 0.006 ? 0.5 : 1);
+    if (t >= closes.length - 1) { t = 40; hi = 0; }
+    draw(); raf = requestAnimationFrame(loop);
+  }
+  function setRun() {
+    var go = playing && visible && !document.hidden;
+    if (go && !raf) { prev = 0; raf = requestAnimationFrame(loop); }
+    if (!go && raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+  var pb = $("#dayPause"), ICON_P = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>', ICON_R = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>';
+  function setBtn() { pb.setAttribute("aria-pressed", !playing); pb.setAttribute("aria-label", playing ? "Tạm dừng phát lại" : "Tiếp tục phát lại"); pb.innerHTML = playing ? ICON_P : ICON_R; }
+  pb.onclick = function () { playing = !playing; setBtn(); setRun(); };
+  setBtn();
+  sv.parentNode.addEventListener("pointerdown", function (e) { var r = sv.getBoundingClientRect(); t = Math.max(30, (e.clientX - r.left) / r.width * (closes.length - 1)); hi = 0; draw(); });
+  new IntersectionObserver(function (e) { visible = e[0].isIntersecting; setRun(); }).observe(cv);
+  document.addEventListener("visibilitychange", setRun);
+  new ResizeObserver(fit).observe(cv);
+  setRun();
+})();
+
+/* =====================================================================
+   2. khoản mất độ loạn²/8
+   ===================================================================== */
+(function () {
+  var inp = $("#lvrSigma"), out = $("#lvrOut");
+  function upd() { var s = inp.value / 100; trackFill(inp); $("#lvrSigmaOut").textContent = "±" + F1.format(inp.value) + "%"; odo(out, dong(s * s / 8 * 1e9)); setTag($("#lvrSigmaTag"), s); }
+  inp.addEventListener("input", upd); upd();
+})();
+
+/* =====================================================================
+   3. đường phí theo độ loạn
+   ===================================================================== */
+(function () {
+  var svg = $("#feeCurve"), W = 640, H = 300, m = { l: 48, r: 16, t: 16, b: 40 };
+  var x = function (s) { return m.l + (Math.log(s) - LMIN) / (LMAX - LMIN) * (W - m.l - m.r); };
+  var y = function (g) { return H - m.b - g / 0.021 * (H - m.t - m.b); };
+  var ax = el("g", { "class": "axis" }, svg), gr = el("g", { "class": "grid" }, svg);
+  [[0.01, 0.025, "var(--gain)"], [0.025, 0.06, "var(--amber)"], [0.06, 0.3, "var(--loss)"]].forEach(function (z) {
+    el("rect", { x: x(z[0]), y: m.t, width: x(z[1]) - x(z[0]), height: H - m.t - m.b, fill: z[2], opacity: 0.05 }, svg); });
+  [0, 0.005, 0.01, 0.015, 0.02].forEach(function (g) { el("line", { x1: m.l, x2: W - m.r, y1: y(g), y2: y(g) }, gr);
+    el("text", { x: m.l - 8, y: y(g) + 4, "text-anchor": "end" }, ax).textContent = F1.format(g * 100) + "%"; });
+  [0.01, 0.02, 0.05, 0.1, 0.2, 0.3].forEach(function (s) { el("text", { x: x(s), y: H - m.b + 20, "text-anchor": "middle" }, ax).textContent = "±" + F0.format(s * 100) + "%"; });
+  el("text", { x: W - m.r, y: H - 2, "text-anchor": "end" }, ax).textContent = "độ loạn mỗi ngày →";
+  el("path", { d: "M" + x(0.01) + " " + y(0.003) + "L" + x(0.3) + " " + y(0.003), stroke: "var(--sky)", "stroke-dasharray": "4 5", fill: "none" }, svg);
+  var t2 = el("text", { x: x(0.3) - 4, y: y(0.003) + 18, "text-anchor": "end", fill: "var(--sky)", "font-size": 11.5, "font-family": "IBM Plex Mono, monospace" }, svg); t2.textContent = "phí cố định 0,3%";
+  var d = "", N = 120;
+  for (var i = 0; i <= N; i++) { var s = Math.exp(LMIN + (LMAX - LMIN) * i / N); d += (i ? "L" : "M") + x(s).toFixed(1) + " " + y(volfeeOf(s)).toFixed(1); }
+  var path = el("path", { d: d, stroke: "var(--amber)", "stroke-width": 3.5, fill: "none", "stroke-linecap": "round", pathLength: 1, "stroke-dasharray": 1, "stroke-dashoffset": RM.matches ? 0 : 1 }, svg);
+  path.style.transition = "stroke-dashoffset 1.8s cubic-bezier(.65,0,.35,1)";
+  new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { path.setAttribute("stroke-dashoffset", 0); o.disconnect(); } }, { threshold: 0.4 }).observe(svg);
+  var cur = el("g", { style: "transition:transform .5s var(--spring)" }, svg); el("line", { y1: m.t, y2: H - m.b, stroke: "var(--ink)", "stroke-opacity": 0.25 }, cur);
+  var dot = el("circle", { r: 8, fill: "var(--ink)", stroke: "var(--amber)", "stroke-width": 3, style: "transition:transform .5s var(--spring)" }, svg);
+  var inp = $("#feeSigma"), big = $("#feeBig");
+  function upd() {
+    trackFill(inp); var s = sliderSigma(+inp.value), g = volfeeOf(s);
+    cur.style.transform = "translate(" + x(s) + "px,0)"; dot.style.transform = "translate(" + x(s) + "px," + y(g) + "px)";
+    $("#feeSigmaOut").textContent = sigTxt(s); odo(big, F2.format(g * 100) + "%"); setTag($("#feeSigmaTag"), s);
+    $("#feeExplain").textContent = "Tương đương khoảng ±" + F0.format(s * Math.sqrt(365) * 100) + "% một năm. " + (g <= 0.003001 ? "Giá còn yên, phí đứng ở mức sàn 0,3%." : g >= 0.02 ? "Đã chạm trần 2%." : "Phí đã tự tăng để chặn dân lướt sóng.");
+  }
+  inp.addEventListener("input", upd); upd();
+})();
+
+/* =====================================================================
+   4a. bốn tháng giá thật
+   ===================================================================== */
+var MONTHS = [
+  { k: "2021-05", label: "T5/2021", title: "Tháng 5/2021: ETH sập ngày 19/5", sub: "sập 19/5", e6: "T5/2021" },
+  { k: "2022-05", label: "T5/2022", title: "Tháng 5/2022: LUNA sụp đổ", sub: "LUNA", e6: "T5/2022" },
+  { k: "2022-11", label: "T11/2022", title: "Tháng 11/2022: FTX phá sản", sub: "FTX", e6: "T11/2022" },
+  { k: "2023-07", label: "T7/2023", title: "Tháng 7/2023: thị trường yên", sub: "yên", e6: "T7/2023" }];
+var BAR_NAMES = [["Cố định 0,05%", "Cố định 0,05%"], ["Cố định 0,3%", "Cố định 0,3%"], ["Cố định 1%", "Cố định 1%"], ["Bậc thang", "Bậc thang theo giá Binance"], ["η*=8", "Phí giờ cao điểm"], ["Tối ưu", "Lý tưởng, biết trước độ loạn"]];
+function e6Row(month, key) { return D.e6.filter(function (r) { return r.month.indexOf(month) === 0 && r.policy.indexOf(key) >= 0; })[0]; }
+
+(function real() {
+  var tabs = $("#monthTabs"), cur = 0, btn = $("#replayBtn"), svg = $("#replaySvg"), cover = $("#replayCover"), ph = $("#playhead");
+  var note = $("#replayNote"), roF = $("#roFixed"), roV = $("#roVol"), roG = $("#roFee"), cache = {};
+  MONTHS.forEach(function (m, i) {
+    var b = document.createElement("button"); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", i === 0); b.tabIndex = i === 0 ? 0 : -1;
+    b.innerHTML = m.label + "<small>" + m.sub + "</small>";
+    b.onclick = function () { if (i !== cur) vt(function () { select(i); }); };
+    b.onkeydown = function (e) { var k = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (k) { e.preventDefault(); var nx = (i + k + 4) % 4; tabs.children[nx].focus(); vt(function () { select(nx); }); } };
+    tabs.appendChild(b);
+  });
+  function bars(i) {
+    var box = $("#monthBars"), m = MONTHS[i], vals = BAR_NAMES.map(function (nm) { var r = e6Row(m.e6, nm[0]); return { label: nm[1], v: r.excess_bps / 10, me: nm[0] === "η*=8" }; });
+    var lo = Math.min(0, Math.min.apply(null, vals.map(function (v) { return v.v; }))), hi = Math.max(0, Math.max.apply(null, vals.map(function (v) { return v.v; })));
+    var span = hi - lo || 1, zero = -lo / span * 100;
+    $("#annVol").textContent = "±" + F0.format(e6Row(m.e6, "0,3%").ann_vol_pct) + "%";
+    if (!box.children.length) vals.forEach(function () { box.insertAdjacentHTML("beforeend", '<div class="hbar"><div class="hbar-top"><span></span><b></b></div><div class="hbar-track"><i></i></div></div>'); });
+    vals.forEach(function (v, k) {
+      var row = box.children[k], bar = $("i", row);
+      if (v.me) row.dataset.me = ""; else delete row.dataset.me;
+      $("span", row).textContent = v.label;
+      var b = $("b", row); b.textContent = (v.v > 0 ? "+" : "") + minus(F1.format(v.v)); b.style.color = v.v >= 0 ? "var(--gain)" : "var(--loss)";
+      row.style.setProperty("--zero", zero + "%");
+      bar.style.left = zero + "%"; bar.style.width = "100%";
+      bar.style.background = v.me ? "var(--amber)" : v.v >= 0 ? "var(--gain)" : "var(--loss)"; bar.style.opacity = v.me ? 1 : 0.5;
+      bar.style.transform = "scaleX(" + (v.v / span || 0.002) + ")";
+    });
+  }
+  var W = 640, H = 396, mL = 54, mR = 12, pTop = 26, pBot = 146, eTop = 200, eBot = 366;
+  function frame(i, data, series) {
+    svg.innerHTML = "";
+    var c = data.closes, n = c.length, step = 60, lo = Infinity, hi = -Infinity, pts = [];
+    for (var k = 0; k < n; k += step) { lo = Math.min(lo, c[k]); hi = Math.max(hi, c[k]); }
+    var X = function (f) { return mL + f * (W - mL - mR); }, Y = function (v) { return pBot - (v - lo) / (hi - lo) * (pBot - pTop); };
+    for (k = 0; k < n; k += step) pts.push(X(k / (n - 1)).toFixed(1) + " " + Y(c[k]).toFixed(1));
+    var ax = el("g", { "class": "axis" }, svg);
+    [lo, (lo + hi) / 2, hi].forEach(function (v) { el("text", { x: mL - 8, y: Y(v) + 4, "text-anchor": "end" }, ax).textContent = F0.format(v); });
+    el("text", { x: mL, y: 12 }, ax).textContent = "Giá ETH (USDT) theo giờ";
+    el("path", { d: "M" + X(0) + " " + pBot + "L" + pts.join("L") + "L" + X(1) + " " + pBot + "Z", fill: "var(--soft)", "fill-opacity": 0.07 }, svg);
+    el("path", { d: "M" + pts.join("L"), stroke: "var(--soft)", "stroke-width": 1.5, fill: "none" }, svg);
+    var days = Math.round(n / 1440);
+    for (var dd = 0; dd <= days; dd += 5) el("text", { x: X(dd * 1440 / (n - 1)), y: H - 6, "text-anchor": "middle" }, ax).textContent = dd === 0 ? "ngày 1" : "" + (dd + 1);
+    var eLo = 0, eHi = 0;
+    if (series) series.forEach(function (s) { s.tsExcess.forEach(function (v) { eLo = Math.min(eLo, v); eHi = Math.max(eHi, v); }); });
+    else { var rF = e6Row(MONTHS[i].e6, "0,3%").excess_bps / 1e4, rV = e6Row(MONTHS[i].e6, "η*=8").excess_bps / 1e4; eLo = Math.min(0, rF, rV) * 1.3; eHi = Math.max(0, rF, rV) * 1.3 || 0.001; }
+    var pad = (eHi - eLo) * 0.08 || 1e-4; eLo -= pad; eHi += pad;
+    var YE = function (v) { return eBot - (v - eLo) / (eHi - eLo) * (eBot - eTop); };
+    var gr = el("g", { "class": "grid" }, svg);
+    el("line", { x1: mL, x2: W - mR, y1: YE(0), y2: YE(0), style: "stroke:var(--line2);stroke-dasharray:none" }, gr);
+    [eLo + pad, eHi - pad].forEach(function (v) { el("line", { x1: mL, x2: W - mR, y1: YE(v), y2: YE(v) }, gr); el("text", { x: mL - 8, y: YE(v) + 4, "text-anchor": "end" }, ax).textContent = minus(F1.format(v * 1e3)); });
+    el("text", { x: mL - 8, y: YE(0) + 4, "text-anchor": "end" }, ax).textContent = "0";
+    el("text", { x: mL, y: eTop - 10 }, ax).textContent = "Tiền LP cộng dồn, triệu đ trên 1 tỷ";
+    if (series) { var T = series[0].tsT[series[0].tsT.length - 1];
+      series.forEach(function (s, si) { var d = "M" + X(0) + " " + YE(0);
+        s.tsExcess.forEach(function (v, k) { d += "L" + X(s.tsT[k] / T).toFixed(1) + " " + YE(v).toFixed(1); });
+        el("path", { d: d, stroke: si ? "var(--amber)" : "var(--sky)", "stroke-width": si ? 3 : 2, fill: "none", "stroke-linejoin": "round", "stroke-dasharray": si ? "" : "5 4" }, svg); }); }
+    return { X: X };
+  }
+  function select(i) {
+    cur = i;
+    $$("button", tabs).forEach(function (b, k) { b.setAttribute("aria-selected", k === i); b.tabIndex = k === i ? 0 : -1; });
+    $("#monthTitle").textContent = MONTHS[i].title; bars(i);
+    cover.style.transform = "scaleX(0)"; ph.style.opacity = 0;
+    roF.textContent = trieu(e6Row(MONTHS[i].e6, "0,3%").excess_bps) + " tr"; roV.textContent = trieu(e6Row(MONTHS[i].e6, "η*=8").excess_bps) + " tr"; roG.textContent = "—";
+    loadMonths().then(function (all) { if (cur !== i) return; frame(i, all[MONTHS[i].k], cache[i]);
+      note.textContent = "Trên: giá ETH theo giờ. Dưới: tiền LP cộng dồn, nét đứt xanh là phí cố định 0,3%, nét vàng là phí giờ cao điểm." + (cache[i] ? "" : " Bấm phát lại để máy bạn chạy cả tháng.");
+    }).catch(function (e) { note.textContent = "Không tải được dữ liệu giá (" + e.message + "). Số bên phải vẫn là số trong báo cáo."; });
+  }
+  btn.addEventListener("click", function () {
+    var i = cur, lab = $("span", btn); btn.disabled = true; lab.textContent = "Đang chạy…";
+    loadMonths().then(function (all) { var data = all[MONTHS[i].k];
+      return runJob({ job: "real", closes: data.closes, paths: 10, seed: 66, recordEvery: 75,
+        policies: [["Cố định 0,3%", { type: "fixed", g: 0.003 }], ["Phí giờ cao điểm", { type: "volfee", eta: D.eta_star, gmin: 0.003 }]] },
+        function (p) { lab.textContent = "Đang chạy… " + Math.round(p * 100) + "%"; }).then(function (r) { return { data: data, r: r }; });
+    }).then(function (x) { if (cur !== i) return; cache[i] = x.r.result; play(cache[i], frame(i, x.data, cache[i]), x.r.ms); })
+      .catch(function (e) { note.textContent = "Chưa chạy được: " + e.message; })
+      .then(function () { btn.disabled = false; lab.textContent = "Phát lại tháng này"; });
+  });
+  function play(res, fr, ms) { // tấm che co lại (scaleX), vạch vàng trượt (translateX)
+    var a = res[0], b = res[1], n = a.tsT.length, dur = RM.matches ? 1 : 6500, t0 = null;
+    var w = $("#replay").getBoundingClientRect().width, left = fr.X(0) / W * w, right = fr.X(1) / W * w;
+    cover.style.left = left + "px"; cover.style.transform = "scaleX(1)"; ph.style.opacity = 1;
+    note.textContent = "Máy bạn vừa chạy " + F0.format(n * 75) + " khối × 10 đường giá × 2 kiểu phí trong " + F1.format(ms / 1000) + " giây.";
+    function f(t) { if (!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / dur), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, idx = Math.min(n - 1, Math.floor(e * (n - 1)));
+      cover.style.transform = "scaleX(" + (1 - e) + ")"; ph.style.transform = "translateX(" + (left + (right - left) * e) + "px)";
+      roF.textContent = trieu(a.tsExcess[idx] * 1e4) + " tr"; roV.textContent = trieu(b.tsExcess[idx] * 1e4) + " tr"; roG.textContent = F2.format(b.tsGamma[idx] * 100) + "%";
+      if (k < 1) requestAnimationFrame(f); else ph.style.opacity = 0; }
+    requestAnimationFrame(f);
+  }
+  select(0);
+})();
+
+/* =====================================================================
+   4b. E4: tiền LP theo độ loạn
+   ===================================================================== */
+(function () {
+  var by = {}; D.e4_policies.forEach(function (r) { (by[r.policy] = by[r.policy] || []).push(r); });
+  var volName = Object.keys(by).filter(function (k) { return k.indexOf("v2") >= 0; })[0], optName = Object.keys(by).filter(function (k) { return k.indexOf("Tối ưu") === 0; })[0];
+  function at(name, s) { var a = by[name], ls = Math.log(s);
+    for (var i = 1; i < a.length; i++) if (s <= a[i].sigma || i === a.length - 1) { var l0 = Math.log(a[i - 1].sigma), l1 = Math.log(a[i].sigma), k = Math.max(0, Math.min(1, (ls - l0) / (l1 - l0))); return a[i - 1].excess + (a[i].excess - a[i - 1].excess) * k; } }
+  var svg = $("#e4Chart"), W = 900, H = 340, m = { l: 74, r: 20, t: 14, b: 40 }, YMIN = -1.6e-3, YMAX = 0.4e-3;
+  var x = function (s) { return m.l + (Math.log(s) - LMIN) / (LMAX - LMIN) * (W - m.l - m.r); }, y = function (v) { return m.t + (YMAX - v) / (YMAX - YMIN) * (H - m.t - m.b); };
+  var cp = el("clipPath", { id: "e4Clip" }, el("defs", {}, svg)); el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b }, cp);
+  var ax = el("g", { "class": "axis" }, svg), gr = el("g", { "class": "grid" }, svg);
+  [-1.5e-3, -1e-3, -0.5e-3, 0, 0.25e-3].forEach(function (v) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), style: v === 0 ? "stroke:var(--line2);stroke-dasharray:none" : "" }, gr);
+    el("text", { x: m.l - 10, y: y(v) + 4, "text-anchor": "end" }, ax).textContent = (v > 0 ? "+" : "") + minus(F0.format(v * 1e6)) + "k"; });
+  [0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3].forEach(function (s) { el("text", { x: x(s), y: H - m.b + 22, "text-anchor": "middle" }, ax).textContent = "±" + F0.format(s * 100) + "%"; });
+  el("text", { x: m.l - 10, y: m.t - 2, "text-anchor": "end" }, ax).textContent = "đ/ngày";
+  var series = [["Cố định 0,05%", "var(--loss)", ""], ["Cố định 0,3%", "var(--sky)", ""], ["Cố định 1%", "var(--muted)", "6 4"], [optName, "var(--ink)", "2 5"], [volName, "var(--amber)", ""]];
+  var g = el("g", { "clip-path": "url(#e4Clip)" }, svg), key = $("#e4Key");
+  series.forEach(function (sr) {
+    var pts = by[sr[0]].map(function (r) { return x(r.sigma).toFixed(1) + " " + y(r.excess).toFixed(1); });
+    var p = el("path", { d: "M" + pts.join("L"), stroke: sr[1], "stroke-width": sr[1] === "var(--amber)" ? 3.5 : 2, fill: "none", "stroke-linejoin": "round" }, g);
+    if (sr[2]) p.setAttribute("stroke-dasharray", sr[2]);
+    else if (!RM.matches) { p.setAttribute("pathLength", 1); p.style.strokeDasharray = 1; p.style.strokeDashoffset = 1; p.style.transition = "stroke-dashoffset 1.6s cubic-bezier(.65,0,.35,1)"; p.dataset.draw = ""; }
+    var label = sr[0] === volName ? "Phí giờ cao điểm" : sr[0] === optName ? "Lý tưởng, biết trước độ loạn" : sr[0];
+    key.insertAdjacentHTML("beforeend", '<span><i style="background:' + sr[1] + '"></i>' + label + "</span>");
+  });
+  new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { $$("[data-draw]", svg).forEach(function (p, k) { p.style.transitionDelay = k * 0.12 + "s"; p.style.strokeDashoffset = 0; }); o.disconnect(); } }, { threshold: 0.35 }).observe(svg);
+  var cur = el("g", { style: "transition:transform .5s var(--spring)" }, svg); el("line", { y1: m.t, y2: H - m.b, stroke: "var(--amber)", "stroke-opacity": 0.5, "stroke-dasharray": "3 4" }, cur);
+  var cdot = el("circle", { r: 7, fill: "var(--ground)", stroke: "var(--amber)", "stroke-width": 3, style: "transition:transform .5s var(--spring)" }, svg);
+  var inp = $("#e4Sigma");
+  function upd() { trackFill(inp); var s = sliderSigma(+inp.value), v = at(volName, s), f = at("Cố định 0,3%", s), f5 = at("Cố định 0,05%", s);
+    $("#e4SigmaOut").textContent = sigTxt(s);
+    cur.style.transform = "translate(" + x(s) + "px,0)"; cdot.style.transform = "translate(" + x(s) + "px," + y(Math.max(YMIN, v)) + "px)";
+    $("#e4Read").innerHTML = "Ở độ loạn " + sigTxt(s) + ", mỗi ngày trên 1 tỷ: phí giờ cao điểm <b class=\"a\">" + signed(v * 1e9) + "</b>, phí cố định 0,3% <b>" + signed(f * 1e9) + "</b>, phí 0,05% <b>" + signed(f5 * 1e9) + "</b>. Trên 0 là LP có lời.";
+  }
+  inp.addEventListener("input", upd); upd();
+})();
+
+/* =====================================================================
+   4c. tự chạy lại: so JS với báo cáo
+   ===================================================================== */
+(function lab() {
+  var NAME = [["Cố định 0,05%", "Cố định 0,05%"], ["Cố định 0,3%", "Cố định 0,3%"], ["Cố định 1%", "Cố định 1%"], ["Bậc thang", "Bậc thang"], ["Phí giờ cao điểm", "η*=8"], ["Tối ưu", "Tối ưu"]];
+  function pyKey(js) { for (var i = 0; i < NAME.length; i++) if (js.indexOf(NAME[i][0]) === 0) return NAME[i][1]; }
+  function table(head, rows) { return "<table><thead><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    rows.map(function (r, i) { return '<tr style="animation-delay:' + i * 0.05 + 's">' + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>"; }
+  function mark(ok) { return ok ? '<span class="ok">khớp</span>' : '<span class="warn">lệch</span>'; }
+  function verdict(ok, t) { return '<div class="verdict"' + (ok ? "" : " data-bad") + ">" + t + "</div>"; }
+  var spec = {
+    e1: function (o) { return runJob({ job: "e1", paths: o.paths, seed: o.seed }, o.prog).then(function (r) {
+      var ok = true, rows = r.result.map(function (x) { var ratio = x.sim / x.theory, good = Math.abs(ratio - 1) <= Math.max(3 * x.ci / x.theory, 0.005); ok = ok && good;
+        return ["±" + F0.format(x.sigma * 100) + "%", F3.format(ratio), "±" + F3.format(x.ci / x.theory), mark(good)]; });
+      return verdict(ok, ok ? "Đo được chia công thức đều xấp xỉ 1. Công thức đúng." : "Có mức lệch quá sai số, thử tăng số đường giá.") +
+        table(["Độ loạn", "Đo ÷ công thức", "Sai số", ""], rows) + '<p class="note">Chạy ' + F1.format(r.ms / 1000) + " giây. Báo cáo: tỷ số từ 0,998 đến 1,002.</p>"; }); },
+    e3: function (o) { return runJob({ job: "e3", paths: o.paths, seed: o.seed }, o.prog).then(function (r) {
+      var ok = true, rows = r.result.map(function (x) { var py = D.e3.filter(function (p) { return p.policy.indexOf(pyKey(x.policy)) >= 0; })[0];
+        var good = Math.abs(x.excessBps - py.excess_total_bps) <= 3 * (x.ciBps + py.ci95_bps) + 0.03; ok = ok && good;
+        return [x.policy, minus(F0.format(x.excessBps * 1e5)), minus(F0.format(py.excess_total_bps * 1e5)), mark(good)]; });
+      var rank = r.result.slice().sort(function (a, b) { return b.excessBps - a.excessBps; }).findIndex(function (x) { return x.policy === "Phí giờ cao điểm"; }) + 1;
+      return verdict(ok, rank === 1 ? "Phí giờ cao điểm đứng đầu cả 6 kiểu phí." : "Phí giờ cao điểm xếp hạng " + rank + "/6" + (rank === 2 ? ", chỉ sau mức lý tưởng biết trước tương lai." : ".")) +
+        table(["Kiểu phí", "Bạn chạy (đ)", "Báo cáo (đ)", ""], rows) + '<p class="note">Tiền LP lời thêm trên 1 tỷ sau 5 ngày. Chạy ' + F1.format(r.ms / 1000) + " giây.</p>"; }); },
+    e6: function (o) { var sum = [], t0 = Date.now();
+      return loadMonths().then(function (all) { var chain = Promise.resolve();
+        MONTHS.forEach(function (m, mi) { chain = chain.then(function () { return runJob({ job: "real", closes: all[m.k].closes, paths: o.paths, seed: o.seed }, function (p) { o.prog((mi + p) / 4); }).then(function (r) { sum.push({ m: m, res: r.result }); }); }); });
+        return chain;
+      }).then(function () { var ok = true, rows = [];
+        sum.forEach(function (s) { ["Cố định 0,3%", "Phí giờ cao điểm"].forEach(function (nm) {
+          var js = s.res.filter(function (x) { return x.policy === nm; })[0], py = e6Row(s.m.e6, pyKey(nm));
+          var good = Math.abs(js.excessBps - py.excess_bps) <= Math.max(4, Math.abs(py.excess_bps) * 0.06); ok = ok && good;
+          rows.push([s.m.label + " · " + (nm === "Cố định 0,3%" ? "0,3%" : "giờ cao điểm"), trieu(js.excessBps), trieu(py.excess_bps), mark(good)]); }); });
+        var wins = sum.filter(function (s) { return s.res[4].excessBps >= s.res[1].excessBps - 0.5; }).length;
+        return verdict(ok && wins === 4, "Phí giờ cao điểm không thua phí 0,3% ở " + wins + "/4 tháng.") + table(["Tháng · kiểu phí", "Bạn chạy (tr)", "Báo cáo (tr)", ""], rows) +
+          '<p class="note">Triệu đồng trên 1 tỷ mỗi tháng. Lệch vài phần trăm vì đường nội suy giữa hai phút được rút ngẫu nhiên. Chạy ' + F1.format((Date.now() - t0) / 1000) + " giây.</p>"; }); }
+  };
+  $$(".exp").forEach(function (card) {
+    var k = card.dataset.exp, btn = $("[data-run]", card), meter = $(".meter i", card), res = $(".res", card), inputs = $$("input", card);
+    btn.addEventListener("click", function () {
+      var paths = Math.max(+inputs[0].min, Math.min(+inputs[0].max, Math.round(+inputs[0].value) || +inputs[0].defaultValue)); inputs[0].value = paths;
+      var seed = Math.round(+inputs[1].value) || 1, label = btn.textContent;
+      btn.disabled = true; btn.textContent = "Đang chạy…"; meter.style.transform = "scaleX(0)";
+      spec[k]({ paths: paths, seed: seed, prog: function (p) { meter.style.transform = "scaleX(" + p + ")"; } })
+        .then(function (html) { res.innerHTML = html; meter.style.transform = "scaleX(1)"; })
+        .catch(function (e) { res.innerHTML = '<div class="verdict" data-bad>Không chạy được: ' + e.message + "</div>"; })
+        .then(function () { btn.disabled = false; btn.textContent = label; });
+    });
+  });
+  $("#copyCmd").addEventListener("click", function () {
+    var b = this, txt = "cd volfee-amm\npip install -r requirements.txt\npython -m sim.experiments.e1\npython -m sim.experiments.e4\npython -m sim.experiments.e3\npython -m sim.experiments.e6";
+    function done() { b.textContent = "Đã chép"; setTimeout(function () { b.textContent = "Chép lệnh"; }, 1600); }
+    function pick() { var r = document.createRange(); r.selectNodeContents($(".cmd pre")); var s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Đã bôi đen, nhấn Ctrl+C"; }
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, pick); else pick();
+  });
+})();
+
+/* =====================================================================
+   5. PHÒNG THỬ "NẾU"
+   ===================================================================== */
+(function whatIf() {
+  var H1 = 1 / 24, FIXED = [0.0005, 0.003, 0.01];
+  var OPTS = {
+    trend: [[-0.5, "Giảm 50%"], [-0.2, "Giảm 20%"], [0, "Đi ngang"], [0.2, "Tăng 20%"], [0.5, "Tăng 50%"]],
+    shock: [[-0.3, "Sập 30%"], [-0.15, "Sập 15%"], [0, "Không"], [0.15, "Vọt 15%"], [0.3, "Vọt 30%"]],
+    days: [[1, "1 ngày"], [2, "2 ngày"], [7, "7 ngày"]],
+    gbar: [[0.001, "Rất ghét phí"], [0.003, "Bình thường"], [0.01, "Không để ý"]],
+    q0: [[0.1, "Vắng"], [0.2, "Bình thường"], [0.4, "Đông"]],
+    gas: [[0, "0 đ"], [2.5e-6, "2.500 đ"], [5e-5, "50.000 đ"], [5e-4, "500.000 đ"]],
+    attack: [[0, "Không"], [0.0025, "±0,25%"], [0.005, "±0,5%"], [0.01, "±1%"]],
+    halfLife: [[0.25 * H1, "Nhanh · 15 phút"], [H1, "Vừa · 1 giờ"], [4 * H1, "Chậm · 4 giờ"]],
+    floor: [[0.0005, "0,05%"], [0.001, "0,1%"], [0.003, "0,3%"], [0.005, "0,5%"]],
+    cap: [[0.01, "1%"], [0.02, "2%"], [0.05, "5%"]],
+    fixed: [[0.0005, "0,05%"], [0.003, "0,3%"], [0.01, "1%"]]
+  };
+  var BASE = { sigma: 0.05, trend: 0, shock: 0, days: 2, gbar: 0.003, q0: 0.2, gas: 0, attack: 0, halfLife: H1, floor: 0.003, cap: 0.02, fixed: 0.003 };
+  var PRESETS = [
+    { t: "thị trường ngủ yên", s: "Độ loạn ±1,5% một ngày.", p: { sigma: 0.015 },
+      why: ["Giá yên thì phí giờ cao điểm đứng ở mức sàn 0,3%, giống hệt quầy phí cố định, nên hai quầy bằng nhau."] },
+    { t: "bão kéo dài", s: "Độ loạn ±15% suốt 2 ngày.", p: { sigma: 0.15 },
+      why: ["Bão quá to nên cả hai quầy đều lỗ. Phí cố định 0,3% quá mỏng, dân lướt sóng ăn liên tục. Phí giờ cao điểm leo lên gần trần và lỗ chưa bằng một nửa."] },
+    { t: "sập 30% trong 1 giờ", s: "Ngày thường ±5%, giữa kỳ sập thẳng.", p: { sigma: 0.05, shock: -0.3 },
+      why: ["Đây là chỗ phí giờ cao điểm thua nhẹ. Giá trượt một chiều không quay lại, nên phí cao không chặn được: sớm hay muộn quầy cũng phải về giá mới.", "Sau cú sập, phí còn cao thêm vài giờ, khách thường bớt giao dịch."] },
+    { t: "sập giữa ngày bão", s: "Bão ±8% và thêm cú sập 30%.", p: { sigma: 0.08, shock: -0.3 },
+      why: ["Khi cú sập đi kèm giá giật lên xuống liên tục, phần chặn được ở các cú giật bù lại phần thua ở cú trượt."] },
+    { t: "giá tăng đều 50% cả tuần", s: "Độ loạn ±3%, xu hướng tăng.", p: { sigma: 0.03, trend: 0.5, days: 7 },
+      why: ["Giá tăng hay giảm đều gần như không đổi kết quả. Thứ quyết định là giá giật mạnh cỡ nào, không phải giá đi về đâu."] },
+    { t: "khách ghét phí gấp 3", s: "Ngày bão ±10%, khách rất nhạy phí.", p: { sigma: 0.1, gbar: 0.001 },
+      why: ["Khách bỏ đi nhanh khi phí tăng, nên cả hai quầy đều lỗ. Phí giờ cao điểm vẫn lỗ ít hơn, vì dân lướt sóng gây hại nhiều hơn việc mất khách.", "Trong tình huống này nên hạ mức sàn: thử nút “Mức sàn phí”."] },
+    { t: "gas đắt như Ethereum", s: "Mỗi lần lướt tốn 50.000 đ, quầy 1 tỷ.", p: { gas: 5e-5 },
+      why: ["Ngược trực giác: gas đắt làm LP mất nhiều hơn. Dân lướt sóng chờ chênh lệch đủ lớn rồi mới lướt một lần to. Lần lướt càng to thì phí càng chặn được ít.", "Kết quả dao động nhiều vì số lần lướt ít. Quầy càng lớn thì gas càng nhỏ so với vốn và hiệu ứng này càng yếu."] },
+    { t: "có kẻ cố đẩy phí lên", s: "Kẻ xấu đẩy giá ±0,5% trước mỗi lần đo.", p: { sigma: 0.03, attack: 0.005 },
+      why: ["Muốn quầy tưởng giá đang loạn, kẻ xấu phải giao dịch thật với quầy và trả phí thật. Tiền đó vào túi LP, nên LP lời thêm còn kẻ xấu lỗ."] },
+    { t: "quầy đo chậm, gặp cú sập", s: "Đo theo 4 giờ, sập 30% giữa kỳ.", p: { sigma: 0.05, shock: -0.3, halfLife: 4 * H1 },
+      why: ["Đo chậm thì phí phản ứng muộn và còn cao lâu sau cú sập. Thử đổi sang “Nhanh · 15 phút” để so."] }
+  ];
+  var state = Object.assign({}, BASE), active = -1;
+
+  // nhóm nút chọn: miếng nền trượt theo nút đang chọn (lò xo), chỉ một phần tử nhỏ đổi vị trí
+  function placeThumb(seg) { var on = $("[aria-checked=true]", seg), th = $(".thumb", seg); if (!on || !on.offsetWidth) return;
+    th.style.width = on.offsetWidth + "px"; th.style.height = on.offsetHeight + "px"; th.style.transform = "translate(" + on.offsetLeft + "px," + on.offsetTop + "px)"; }
+  $$(".seg[data-k]", $("#knobs")).forEach(function (seg) {
+    var k = seg.dataset.k; seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", seg.previousElementSibling.textContent);
+    seg.insertAdjacentHTML("beforeend", '<span class="thumb" aria-hidden="true"></span>');
+    OPTS[k].forEach(function (o, i) { var b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "radio"); b.textContent = o[1];
+      b.onclick = function () { state[k] = o[0]; active = -1; syncUI(); schedule(); };
+      b.onkeydown = function (e) { var d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (d) { e.preventDefault(); var all = $$("button", seg), nx = all[(i + d + all.length) % all.length]; nx.focus(); nx.click(); } };
+      seg.insertBefore(b, $(".thumb", seg)); });
+  });
+  var kS = $("#kSigma");
+  kS.addEventListener("input", function () { state.sigma = sliderSigma(+kS.value); active = -1; syncUI(); schedule(); });
+
+  var presetBox = $("#presets");
+  PRESETS.forEach(function (p, i) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "preset"; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = '<span class="if">' + p.t + "</span><small>" + p.s + '</small><span class="chip" data-chip>Bấm để chạy</span>';
+    b.onclick = function () { state = Object.assign({}, BASE, p.p); active = i; syncUI(); schedule(0, true); };
+    presetBox.appendChild(b);
+  });
+
+  function syncUI() {
+    kS.value = sigmaSlider(state.sigma); trackFill(kS); $("#kSigmaOut").textContent = sigTxt(state.sigma); setTag($("#kSigmaTag"), state.sigma);
+    $$(".seg[data-k]", $("#knobs")).forEach(function (seg) { var k = seg.dataset.k, idx = OPTS[k].findIndex(function (o) { return Math.abs(o[0] - state[k]) < 1e-12; });
+      $$("button", seg).forEach(function (b, i) { b.setAttribute("aria-checked", i === idx); b.tabIndex = i === idx ? 0 : -1; }); placeThumb(seg); });
+    $$(".preset", presetBox).forEach(function (b, i) { b.setAttribute("aria-pressed", i === active); });
+    $("[data-name]", $("#deskFixed")).textContent = "Phí cố định " + OPTS.fixed[FIXED.indexOf(state.fixed)][1];
+  }
+
+  function rowsHTML() { return '<div class="row"><div class="row-top"><span>Thu phí từ khách thường</span><b data-v="fee">—</b></div><div class="bar"><i style="background:var(--gain)" data-b="fee"></i></div></div>' +
+    '<div class="row"><div class="row-top"><span>Dân lướt sóng lấy mất</span><b data-v="arb">—</b></div><div class="bar"><i style="background:var(--loss)" data-b="arb"></i></div></div>' +
+    '<div class="row" data-atk hidden><div class="row-top"><span>Kẻ xấu trả phí cho LP</span><b data-v="atk"></b></div><div class="bar"><i style="background:var(--sky)" data-b="atk"></i></div></div>'; }
+  var dF = $("#deskFixed"), dV = $("#deskVol"); $("[data-rows]", dF).innerHTML = rowsHTML(); $("[data-rows]", dV).innerHTML = rowsHTML();
+  function fill(desk, r, mx) {
+    $("[data-v=fee]", desk).textContent = dong(r.fee * 1e9); $("[data-v=arb]", desk).textContent = dong(r.arb * 1e9);
+    $("[data-b=fee]", desk).style.transform = "scaleX(" + Math.min(1, r.fee / mx) + ")"; $("[data-b=arb]", desk).style.transform = "scaleX(" + Math.min(1, r.arb / mx) + ")";
+    var atk = $("[data-atk]", desk); atk.hidden = !(r.feeAtk > 0);
+    if (r.feeAtk > 0) { $("[data-v=atk]", desk).textContent = dong(r.feeAtk * 1e9); $("[data-b=atk]", desk).style.transform = "scaleX(" + Math.min(1, r.feeAtk / mx) + ")"; }
+    var n = $("[data-net]", desk); odo(n, signed(r.excess * 1e9)); n.style.color = r.excess >= 0 ? "var(--gain)" : "var(--loss)";
+  }
+
+  // biểu đồ: giá mẫu (trên), tiền LP cộng dồn (giữa), phí (dưới). Đường đổi hình bằng thuộc tính d nếu trình duyệt hỗ trợ.
+  var svg = $("#runSvg"), W = 640, L = 54, R = 10;
+  var ax = el("g", { "class": "axis" }, svg);
+  var pPrice = el("path", { "class": "mv", fill: "none", stroke: "var(--soft)", "stroke-width": 1.5 }, svg);
+  var zeroL = el("line", { x1: L, x2: W - R, stroke: "var(--line2)" }, svg);
+  var pG = el("path", { "class": "mv", fill: "var(--amber)", "fill-opacity": 0.28, stroke: "none" }, svg);
+  var pF = el("path", { "class": "mv", fill: "none", stroke: "var(--sky)", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+  var pV = el("path", { "class": "mv", fill: "none", stroke: "var(--amber)", "stroke-width": 3, "stroke-linejoin": "round" }, svg);
+  var labs = [el("text", { x: L, y: 12 }, ax), el("text", { x: L, y: 106 }, ax), el("text", { x: L, y: 252 }, ax), el("text", { x: L - 6, y: 0, "text-anchor": "end" }, ax), el("text", { x: L - 6, y: 0, "text-anchor": "end" }, ax), el("text", { x: W - R, y: 298, "text-anchor": "end" }, ax), el("text", { x: L - 6, y: 0, "text-anchor": "end" }, ax)];
+  labs[0].textContent = "Giá mẫu"; labs[1].textContent = "Tiền LP cộng dồn trên 1 tỷ"; labs[2].textContent = "Phí giờ cao điểm đang đặt";
+  function chart(res) {
+    var F = res.policies[FIXED.indexOf(state.fixed)], V = res.policies[3], pr = res.price, n = V.tsT.length, T = V.tsT[n - 1];
+    var mn = Math.min.apply(null, pr), mx = Math.max.apply(null, pr), X = function (f) { return L + f * (W - L - R); }, i;
+    var d = ""; for (i = 0; i < pr.length; i++) d += (i ? "L" : "M") + X(i / (pr.length - 1)).toFixed(1) + " " + (22 + (1 - (pr[i] - mn) / (mx - mn || 1)) * 64).toFixed(1);
+    setD(pPrice, d);
+    var lo = 0, hi = 0; [F, V].forEach(function (s) { s.tsExcess.forEach(function (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }); });
+    var pad = (hi - lo) * 0.1 || 1e-5; lo -= pad; hi += pad;
+    var YE = function (v) { return 116 + (hi - v) / (hi - lo) * 112; };
+    zeroL.setAttribute("y1", YE(0)); zeroL.setAttribute("y2", YE(0));
+    function line(s) { var dd = "M" + X(0) + " " + YE(0).toFixed(1); s.tsExcess.forEach(function (v, k) { dd += "L" + X(s.tsT[k] / T).toFixed(1) + " " + YE(v).toFixed(1); }); return dd; }
+    setD(pF, line(F)); setD(pV, line(V));
+    var g = "M" + X(0) + " 288";
+    V.tsGamma.forEach(function (v, k) { g += "L" + X(V.tsT[k] / T).toFixed(1) + " " + (288 - v / Math.max(state.cap, 0.02) * 30).toFixed(1); });
+    setD(pG, g + "L" + X(1) + " 288Z");
+    labs[3].setAttribute("y", YE(hi - pad) + 4); labs[3].textContent = minus(F0.format((hi - pad) * 1e6)) + "k";
+    labs[4].setAttribute("y", YE(lo + pad) + 4); labs[4].textContent = minus(F0.format((lo + pad) * 1e6)) + "k";
+    labs[6].setAttribute("y", 262); labs[6].textContent = F1.format(Math.max(state.cap, 0.02) * 100) + "%";
+    labs[5].textContent = F0.format(state.days * 24) + " giờ →";
+  }
+
+  function explain(res) {
+    var F = res.policies[FIXED.indexOf(state.fixed)], V = res.policies[3], diff = (V.excess - F.excess) * 1e9, ci = (V.ci + F.ci) * 1e9;
+    var tie = Math.abs(diff) < Math.max(3000, 1.5 * ci), main;
+    if (tie) main = "Hai quầy gần như bằng nhau, chênh " + dong(Math.abs(diff)) + ", nằm trong sai số của mô phỏng.";
+    else main = (diff > 0 ? "Phí giờ cao điểm lời hơn " : "Phí giờ cao điểm kém hơn ") + dong(Math.abs(diff)) + " trên mỗi 1 tỷ sau " + F0.format(state.days) + " ngày.";
+    $("#whyMain").textContent = main;
+    var list = active >= 0 ? PRESETS[active].why.slice() : [];
+    if (active < 0) {
+      if (state.shock) list.push("Có cú " + (state.shock < 0 ? "sập" : "vọt") + " một chiều: phí cao không chặn được giá đã đi hẳn, nên phần lợi của phí giờ cao điểm nhỏ lại.");
+      if (state.trend) list.push("Xu hướng tăng giảm gần như không đổi kết quả. Thứ quyết định là độ giật của giá.");
+      if (state.gas) list.push("Có gas: dân lướt sóng gom chênh lệch rồi lướt một lần to, phí chặn được ít hơn, cả hai quầy đều chịu.");
+      if (state.attack) list.push("Kẻ xấu đã trả " + dong(V.feeAtk * 1e9) + " phí cho LP và tự lỗ khoảng " + dong(V.atkCost * 1e9) + " để đẩy phí lên.");
+      if (state.gbar < 0.003 && state.floor >= 0.003) list.push("Khách rất ghét phí: mức sàn 0,3% có thể đang quá cao, thử hạ sàn.");
+      if (state.floor < 0.003) list.push("Sàn thấp hơn 0,3% thì ngày yên quầy thu ít phí hơn mức tốt nhất từ khách thường.");
+      if (state.halfLife > H1) list.push("Đo chậm: phí phản ứng muộn khi bão tới và hạ muộn khi bão qua.");
+      if (!list.length) list.push(state.sigma <= 0.045 ? "Độ loạn dưới khoảng ±4,5%/ngày thì phí giờ cao điểm đứng ở mức sàn, nên giống quầy 0,3%." : "Giá giật càng mạnh, phần phí giờ cao điểm chặn được càng lớn.");
+    } else if (state.attack) list.push("Lần chạy này: kẻ xấu trả " + dong(V.feeAtk * 1e9) + " phí cho LP và tự lỗ khoảng " + dong(V.atkCost * 1e9) + ".");
+    if (state.trend) list.push("Con số trên không tính phần lên xuống của chính giá ETH. Người góp vốn vẫn chịu rủi ro giá như mọi người cầm ETH.");
+    $("#whyList").innerHTML = list.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+    $("#runMeta").textContent = "30 đường giá · " + F0.format(state.days) + " ngày · sai số khoảng ±" + dong(ci / 2);
+    if (active >= 0) { var chip = $$("[data-chip]", presetBox)[active], k = tie ? "tie" : diff > 0 ? "win" : "lose";
+      chip.dataset.k = k; chip.textContent = k === "tie" ? "Hoà" : (k === "win" ? "Hơn " : "Kém ") + dong(Math.abs(diff)); }
+    return { diff: diff, tie: tie };
+  }
+
+  var timer = 0, ticket = 0, room = $("#room");
+  function schedule(delay, morph) { clearTimeout(timer); timer = setTimeout(function () { run(morph); }, delay == null ? 220 : delay); }
+  function run(morph) {
+    var my = ++ticket; room.dataset.busy = "";
+    runJob(Object.assign({ job: "whatif", paths: 30, seed: 11, eta: D.eta_star }, state)).then(function (r) {
+      if (my !== ticket) return;
+      function apply() {
+        delete room.dataset.busy;
+        var res = r.result, F = res.policies[FIXED.indexOf(state.fixed)], V = res.policies[3];
+        var mx = Math.max(F.fee, F.arb, V.fee, V.arb, V.feeAtk || 0) * 1.05 || 1;
+        fill(dF, F, mx); fill(dV, V, mx);
+        var e = explain(res);
+        if (!e.tie && e.diff > 0) dV.dataset.win = ""; else delete dV.dataset.win;
+        if (!e.tie && e.diff < 0) dF.dataset.win = ""; else delete dF.dataset.win;
+        $(".win", dV).textContent = $(".win", dF).textContent = "Hơn " + dong(Math.abs(e.diff));
+        chart(res);
+      }
+      morph ? vt(apply) : apply();
+    }).catch(function (e) { delete room.dataset.busy; $("#whyMain").textContent = "Chưa chạy được: " + e.message; });
+  }
+  syncUI();
+  new ResizeObserver(function () { $$(".seg[data-k]").forEach(placeThumb); }).observe($("#knobs"));
+  new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { o.disconnect(); run(); } }, { rootMargin: "400px" }).observe(room);
+
+  var OUT = [
+    ["hợp đồng bị hack", "Mô hình không tính. Hợp đồng trong đề tài là bản demo có test tự động, chưa kiểm toán. Đưa ra dùng thật thì phải kiểm toán và giới hạn vốn lúc đầu, như mọi sàn khác."],
+    ["nhà nước cấm hoặc siết DeFi", "Ngoài phạm vi đề tài. Cách tính phí không làm quầy hợp pháp hơn hay kém hơn bất kỳ sàn phi tập trung nào."],
+    ["Ethereum nghẽn mạng, gas tăng vọt", "Mô phỏng được một phần bằng nút “Gas mỗi lần lướt sóng”. Gas đắt hại cả hai kiểu phí."],
+    ["có quầy khác phí rẻ hơn ngay bên cạnh", "Khách chạy sang quầy rẻ chính là “khách nhạy phí”. Vặn nút đó sang “Rất ghét phí” để thử."],
+    ["USDT hoặc USDC mất giá", "Cả hai quầy cùng chịu như nhau. Kiểu tính phí không làm tốt hơn hay tệ hơn."],
+    ["có bot kẹp lệnh khách thường (MEV)", "Mô hình chưa tính. Đây là giới hạn đã ghi trong báo cáo."],
+    ["LP rút vốn hàng loạt lúc bão", "Kết quả tính theo tỷ lệ trên vốn nên phần trăm lời lỗ không đổi. Quầy nhỏ đi thì khách thường bị trượt giá nhiều hơn, mô hình chưa tính phần này."],
+    ["Binance báo giá sai", "Không ảnh hưởng cách đo: quầy chỉ đọc giá của chính nó. Dân lướt sóng thì vẫn bám theo giá thật ở mọi nơi."]
+  ];
+  $("#outsideList").innerHTML = OUT.map(function (o) { return "<div><dt>Nếu " + o[0] + "?</dt><dd>" + o[1] + "</dd></div>"; }).join("");
+})();
+
+/* =====================================================================
+   7. hỏi đáp
+   ===================================================================== */
+(function faq() {
+  var Q = [
+    ["Uniswap làm rồi thì đề tài này có gì mới?", "Uniswap chưa công bố cách làm có lợi cho LP đến đâu. Đề tài đo điều đó bằng số, trên cả giá giả lập và giá thật. Đề tài cũng chỉ ra một điều quan trọng: phí động phải có mức sàn, nếu không sẽ thua cả phí cố định."],
+    ["Khoản mất này khác gì tổn thất tạm thời (IL)?", "IL chỉ so giá đầu và giá cuối: giá đi đâu rồi quay về thì IL bằng 0. Nhưng trong lúc giá đi rồi về, dân lướt sóng đã kiếm lời nhiều lần. Khoản ở đây cộng dồn từng lần đó, nên nó không “tạm thời”."],
+    ["Sao không để phí 1% luôn cho an toàn?", "Vì khách thường bỏ đi. Trong cú sốc 5 ngày, phí 1% chỉ lời 269.000 đ, còn phí giờ cao điểm lời 888.000 đ trên mỗi 1 tỷ."],
+    ["Quầy đo độ loạn bằng cách nào? Có cần Chainlink không?", "Quầy tự nhìn giá của chính nó, 5 phút một lần, xem giá nhảy mạnh hay nhẹ rồi lấy trung bình nghiêng về gần đây. Không cần nguồn ngoài, nên không phụ thuộc hay trả tiền cho ai."],
+    ["Kết quả mô phỏng có đáng tin không?", "Phần giá và dân lướt sóng là chắc: kiểm bằng công thức, bằng giá thật, và bạn tự chạy lại được ở bước 4. Phần yếu nhất là khách thường nhạy phí đến đâu, đây là giả định. Vì vậy con số tuyệt đối chỉ để tham khảo, thứ tự các kiểu phí mới là kết luận chính."],
+    ["Ai được lợi, ai thiệt?", "LP được lợi. Dân lướt sóng kiếm ít hơn. Khách thường trả đắt hơn một chút lúc thị trường loạn (khoảng 0,48% thay vì 0,3% trong cú sốc giả lập, tối đa 2%), giống đi Grab giờ cao điểm."],
+    ["Nếu giá sập thẳng một mạch thì sao?", "Phí giờ cao điểm có thể thua nhẹ. Ở độ loạn ±5%/ngày, cú sập 30% trong 1 giờ làm nó kém phí 0,3% khoảng 29.000 đ trên 1 tỷ sau 2 ngày. Giá đi một chiều thì phí cao không chặn được, và phí còn cao vài giờ sau đó. Trên giá thật cả 4 tháng, phần thắng ở các cú giật vẫn lớn hơn."],
+    ["Sao chọn sàn là 0,3%?", "Trong mô hình, 0,3% là mức thu được nhiều phí nhất từ khách thường. Ngoài đời, sàn là một tham số để cộng đồng bỏ phiếu, có thể đặt bằng mức phí pool đang dùng."],
+    ["Gas đắt hơn thì ai chịu?", "Gas của hợp đồng (khoảng 218.000 gas mỗi lần) do người giao dịch trả. Trên mạng lớp 2 như Arbitrum hay Base phần này rẻ hơn nhiều. Riêng gas của dân lướt sóng thì làm LP mất nhiều hơn, xem tình huống “gas đắt” ở bước 5."],
+    ["Bị thao túng phí được không?", "Muốn đẩy phí lên, kẻ xấu phải giao dịch thật với quầy và trả phí thật. Để đẩy phí lên 1,16%, họ mất khoảng 0,82% vốn quầy mỗi ngày, phần lớn chảy vào túi LP. Thử tình huống “có kẻ cố đẩy phí lên” ở bước 5."]
+  ];
+  var box = $("#faq"), ic = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  Q.forEach(function (q) { var d = document.createElement("details"); d.innerHTML = "<summary>" + q[0] + ic + '</summary><div class="ans">' + q[1] + "</div>"; box.appendChild(d); });
+})();
+
+(window.requestIdleCallback || setTimeout)(function () { loadMonths().catch(function () {}); });
+})();
+</script>
+
+</body>
+</html>
