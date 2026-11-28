@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+contracts/out/
+contracts/cache/
+contracts/lib/
+data/*.zip
