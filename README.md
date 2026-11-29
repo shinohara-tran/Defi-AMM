@@ -1,7 +1,7 @@
 # VolFee-AMM: phí giờ cao điểm cho sàn AMM
 
 Bài tập lớn học phần Tiền số và công nghệ Blockchain, Học viện Công nghệ Bưu chính Viễn thông.
-Sinh viên: Trần Hoàng. Giảng viên: TS Lâm Đức Dương.
+Nhóm 17, lớp INT14135-20261-01: Trần Minh Hoàng (B23DCTC044), Nguyễn Đức Huy Hoàng (B23DCTC042). Giảng viên: TS Lâm Đức Dương.
 
 Sàn AMM kiểu Uniswap báo giá theo công thức nên luôn chậm hơn thị trường một nhịp. Mỗi lần giá ETH ngoài sàn lớn đổi, bot lướt sóng mua rẻ ở quầy và bán lại, phần chênh lấy từ tiền của người góp vốn (LP). Khoản này gọi là LVR và tăng theo bình phương độ biến động. Repo này mô phỏng một cơ chế phí tự tăng khi giá loạn (sàn 0,3%, trần 2%, phí bằng độ biến động quầy tự đo chia 15) và viết cơ chế đó thành hợp đồng Solidity.
 
