@@ -790,7 +790,7 @@ python -m sim.experiments.e6     <span style="color:var(--muted)"># 4 tháng gi�
         <h3>Surge pricing</h3><p>Phí tăng khi thị trường biến động, đúng tinh thần giờ cao điểm. Đang chạy.</p></a>
     </div>
     <div class="stats">
-      <div class="card stat rv"><span class="label">Hợp đồng Solidity</span><strong class="num">218.000 gas</strong><p>Khoảng chừng ấy mỗi lần giao dịch, có test tự động. Trên Arbitrum hay Base thì rẻ hơn nhiều.</p></div>
+      <div class="card stat rv"><span class="label">Hợp đồng Solidity</span><strong class="num">183.000 gas</strong><p>Khoảng chừng ấy mỗi lần giao dịch, có test tự động. Trên Arbitrum hay Base thì rẻ hơn nhiều.</p></div>
       <div class="card stat rv"><span class="label">Muốn đẩy phí lên 1,16%</span><strong class="num l">0,82% vốn/ngày</strong><p>Kẻ xấu phải bỏ ra từng ấy mỗi ngày (E5). Phần lớn chảy vào túi LP, nên thao túng là lỗ. Thử ở bước 5.</p></div>
       <div class="card stat rv"><span class="label">Phản ứng khi bão tới</span><strong class="num">2,3 giờ</strong><p>Để phí lên được 90% mức cần. Nhanh hơn thì phí rung và dễ bị đẩy hơn. Thử nút tốc độ đo ở bước 5.</p></div>
     </div>
@@ -814,11 +814,10 @@ python -m sim.experiments.e6     <span style="color:var(--muted)"># 4 tháng gi�
 <footer class="wrap">
   <div>
     <h3>Phí giờ cao điểm</h3>
-    <p>Bài tập lớn môn Tiền số và công nghệ blockchain. Thực hiện: Trần Hoàng. Giá ETH là số thật. Tiền lời lỗ của quầy là mô phỏng. Mức nhạy phí của khách thường là giả định. Hợp đồng chưa được kiểm toán.</p>
+    <p>Bài tập lớn môn Tiền số và công nghệ blockchain. Thực hiện: Nhóm 17, Trần Minh Hoàng và Nguyễn Đức Huy Hoàng. Giá ETH là số thật. Tiền lời lỗ của quầy là mô phỏng. Mức nhạy phí của khách thường là giả định. Hợp đồng chưa được kiểm toán.</p>
   </div>
   <ul>
-    <li><a href="https://claude.ai/artifact/FjRwJHTsELkyhSgHM6cXqp" target="_blank" rel="noopener">Báo cáo, bản dễ đọc</a></li>
-    <li><a href="https://claude.ai/artifact/5nGAqF7Ui6ntzWqyZH4TY3" target="_blank" rel="noopener">Phụ lục kỹ thuật: toán và 7 thí nghiệm</a></li>
+    <li><a href="https://github.com/shinohara-tran/Defi-AMM" target="_blank" rel="noopener">Mã nguồn trên GitHub: mô phỏng, hợp đồng và trang này</a></li>
     <li><a href="https://arxiv.org/abs/2208.06046" target="_blank" rel="noopener">Milionis và cộng sự (2022), loss-versus-rebalancing</a></li>
     <li><a href="https://arxiv.org/abs/2305.14604" target="_blank" rel="noopener">Milionis, Moallemi, Roughgarden (2023), arbitrage khi có phí</a></li>
     <li><a href="https://data.binance.vision" target="_blank" rel="noopener">Dữ liệu giá: data.binance.vision</a></li>
@@ -1452,7 +1451,7 @@ function e6Row(month, key) { return D.e6.filter(function (r) { return r.month.in
     ["Ai được lợi, ai thiệt?", "LP được lợi. Dân lướt sóng kiếm ít hơn. Khách thường trả đắt hơn một chút lúc thị trường loạn (khoảng 0,48% thay vì 0,3% trong cú sốc giả lập, tối đa 2%), giống đi Grab giờ cao điểm."],
     ["Nếu giá sập thẳng một mạch thì sao?", "Phí giờ cao điểm có thể thua nhẹ. Ở độ loạn ±5%/ngày, cú sập 30% trong 1 giờ làm nó kém phí 0,3% khoảng 29.000 đ trên 1 tỷ sau 2 ngày. Giá đi một chiều thì phí cao không chặn được, và phí còn cao vài giờ sau đó. Trên giá thật cả 4 tháng, phần thắng ở các cú giật vẫn lớn hơn."],
     ["Sao chọn sàn là 0,3%?", "Trong mô hình, 0,3% là mức thu được nhiều phí nhất từ khách thường. Ngoài đời, sàn là một tham số để cộng đồng bỏ phiếu, có thể đặt bằng mức phí pool đang dùng."],
-    ["Gas đắt hơn thì ai chịu?", "Gas của hợp đồng (khoảng 218.000 gas mỗi lần) do người giao dịch trả. Trên mạng lớp 2 như Arbitrum hay Base phần này rẻ hơn nhiều. Riêng gas của dân lướt sóng thì làm LP mất nhiều hơn, xem tình huống “gas đắt” ở bước 5."],
+    ["Gas đắt hơn thì ai chịu?", "Gas của hợp đồng (khoảng 183.000 gas mỗi lần) do người giao dịch trả. Trên mạng lớp 2 như Arbitrum hay Base phần này rẻ hơn nhiều. Riêng gas của dân lướt sóng thì làm LP mất nhiều hơn, xem tình huống “gas đắt” ở bước 5."],
     ["Bị thao túng phí được không?", "Muốn đẩy phí lên, kẻ xấu phải giao dịch thật với quầy và trả phí thật. Để đẩy phí lên 1,16%, họ mất khoảng 0,82% vốn quầy mỗi ngày, phần lớn chảy vào túi LP. Thử tình huống “có kẻ cố đẩy phí lên” ở bước 5."]
   ];
   var box = $("#faq"), ic = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';

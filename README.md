@@ -12,7 +12,7 @@ Kết quả chính, chi tiết trong báo cáo:
 - Khi giá sập thẳng một chiều, cơ chế thua phí cố định một khoản nhỏ.
 - Hợp đồng qua 8 bài kiểm thử Foundry, trong đó có phát lại 704 giao dịch khớp với Python.
 
-Web demo (chạy lại mọi con số trong trình duyệt): https://claude.ai/artifact/KumHrjjUjWavct91pHGQtH
+Web demo (chạy lại mọi con số trong trình duyệt): https://shinohara-tran.github.io/Defi-AMM/
 
 Mã nguồn: https://github.com/shinohara-tran/Defi-AMM
 
